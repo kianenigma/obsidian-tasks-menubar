@@ -9,11 +9,15 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider()
             if showingSettings {
                 SettingsPane(model: model, showingSettings: $showingSettings)
             } else {
+                if model.vaultPath.isEmpty {
+                    simpleHeader
+                } else {
+                    tabBar
+                }
+                Divider()
                 content
             }
             Divider()
@@ -22,39 +26,60 @@ struct MenuBarPanel: View {
         .frame(width: 400, height: 560)
     }
 
-    private var header: some View {
+    // MARK: - Header / tab bar
+
+    private var simpleHeader: some View {
         HStack(spacing: 8) {
             Image(systemName: "checklist").foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(fileTitle).font(.headline).lineLimit(1)
-                if !model.heading.isEmpty {
-                    Text("# \(model.heading)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
+            Text("Obsidian Sidecar").font(.headline)
             Spacer()
-            if let v = model.validation, v.isVault {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.caption)
-                    .foregroundStyle(v.tasksPlugin == .enabled ? Color.green : Color.secondary)
-                    .help(v.tasksPlugin == .enabled ? "Obsidian vault · Tasks plugin enabled" : "Obsidian vault")
-            }
-            if model.isScanning {
-                ProgressView().controlSize(.small)
-            } else {
-                Text("\(model.taskCount)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
 
-    private var fileTitle: String {
-        (model.selectedFile as NSString).lastPathComponent
+    /// A sleek row of pill tabs (one per preset), with the task count / scan spinner pinned right.
+    private var tabBar: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(model.presets) { preset in
+                        TabPill(
+                            title: preset.name,
+                            isActive: preset.id == model.activePresetID
+                        ) {
+                            model.selectPreset(preset.id)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            trailingStatus
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var trailingStatus: some View {
+        if let v = model.validation, v.isVault {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.caption)
+                .foregroundStyle(v.tasksPlugin == .enabled ? Color.green : Color.secondary)
+                .help(v.tasksPlugin == .enabled ? "Obsidian vault · Tasks plugin enabled" : "Obsidian vault")
+        }
+        if model.isScanning {
+            ProgressView().controlSize(.small)
+        } else {
+            Text("\(model.taskCount)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+        }
     }
 
     private func openInObsidian(_ path: String) {
         NSWorkspace.shared.open(model.obsidianURL(forFile: path))
     }
+
+    // MARK: - Content
 
     @ViewBuilder
     private var content: some View {
@@ -84,20 +109,28 @@ struct MenuBarPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(model.renderItems.enumerated()), id: \.offset) { _, item in
-                        row(for: item)
+            // ScrollViewReader + a top anchor so every open and every tab switch starts at the top.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        Color.clear.frame(height: 0).id(Self.topAnchor)
+                        ForEach(Array(model.renderItems.enumerated()), id: \.offset) { _, item in
+                            row(for: item)
+                        }
                     }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .onAppear { proxy.scrollTo(Self.topAnchor, anchor: .top) }
+                .onChange(of: model.activePresetID) { proxy.scrollTo(Self.topAnchor, anchor: .top) }
             }
         }
     }
 
+    private static let topAnchor = "sidecar.tasklist.top"
+
     @ViewBuilder
-    private func row(for item: MenuBarModel.RenderItem) -> some View {
+    private func row(for item: TaskListItem) -> some View {
         switch item {
         case .heading(let text, let level):
             Text(text)
@@ -153,20 +186,46 @@ struct MenuBarPanel: View {
     }
 }
 
+private struct TabPill: View {
+    let title: String
+    let isActive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title.isEmpty ? "Untitled" : title)
+                .font(.callout.weight(isActive ? .semibold : .regular))
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(
+                    isActive ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.08)),
+                    in: Capsule()
+                )
+                .foregroundStyle(isActive ? Color.white : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct SettingsPane: View {
     @ObservedObject var model: MenuBarModel
     @Binding var showingSettings: Bool
 
     @State private var fileFilter = ""
     @State private var headingField = ""
+    @State private var editingID: UUID?
     @State private var importingVault = false
+    @State private var actionError: String?
+
+    private var editingPreset: Preset? {
+        model.presets.first { $0.id == (editingID ?? model.activePresetID) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Button {
-                    showingSettings = false
-                } label: {
+                Button { showingSettings = false } label: {
                     Label("Back to tasks", systemImage: "chevron.backward")
                 }
                 .buttonStyle(.borderless)
@@ -184,22 +243,109 @@ private struct SettingsPane: View {
                     Button(model.vaultPath.isEmpty ? "Choose…" : "Change…") { importingVault = true }
                 }
                 DetectionBadges(validation: model.validation)
+                Text("Changing the vault clears all tabs.")
+                    .font(.caption2).foregroundStyle(.tertiary)
             }
 
-            group("File") {
+            group("Backup") {
+                HStack {
+                    Button { runExport() } label: { Label("Export tabs…", systemImage: "square.and.arrow.up") }
+                    Button { runImport() } label: { Label("Import tabs…", systemImage: "square.and.arrow.down") }
+                }
+                if let actionError {
+                    Text(actionError).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                }
+            }
+
+            tabsSection
+
+            Spacer()
+        }
+        .padding(14)
+        .onAppear {
+            editingID = model.activePresetID
+            headingField = editingPreset?.heading ?? ""
+        }
+        .fileImporter(isPresented: $importingVault, allowedContentTypes: [.folder]) { result in
+            if case .success(let url) = result {
+                model.setVault(url)
+                editingID = model.activePresetID
+                headingField = editingPreset?.heading ?? ""
+            }
+        }
+    }
+
+    // MARK: - Tabs CRUD
+
+    @ViewBuilder
+    private var tabsSection: some View {
+        group("Tabs") {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(model.presets) { preset in
+                    tabRow(preset)
+                }
+            }
+            Button { model.addPreset(); selectForEditing(model.activePresetID) } label: {
+                Label("Add Tab", systemImage: "plus")
+            }
+            .buttonStyle(.borderless)
+
+            Divider().padding(.vertical, 2)
+            presetEditor
+        }
+    }
+
+    private func tabRow(_ preset: Preset) -> some View {
+        let isEditing = preset.id == (editingID ?? model.activePresetID)
+        return HStack(spacing: 6) {
+            Image(systemName: isEditing ? "largecircle.fill.circle" : "circle")
+                .font(.caption2)
+                .foregroundStyle(isEditing ? Color.accentColor : Color.secondary)
+            Text(preset.name.isEmpty ? "Untitled" : preset.name)
+                .font(.callout).lineLimit(1).truncationMode(.tail)
+            Spacer()
+            Button { model.moveUp(preset.id) } label: { Image(systemName: "chevron.up") }
+                .disabled(model.presets.first?.id == preset.id)
+            Button { model.moveDown(preset.id) } label: { Image(systemName: "chevron.down") }
+                .disabled(model.presets.last?.id == preset.id)
+            Button { deletePreset(preset) } label: { Image(systemName: "trash") }
+                .foregroundStyle(.red)
+                .disabled(model.presets.count <= 1)
+        }
+        .buttonStyle(.borderless)
+        .font(.caption)
+        .padding(.vertical, 3)
+        .padding(.horizontal, 6)
+        .background(isEditing ? Color.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+        .onTapGesture { selectForEditing(preset.id) }
+    }
+
+    @ViewBuilder
+    private var presetEditor: some View {
+        if let preset = editingPreset {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("EDITING · \(preset.name.isEmpty ? "Untitled" : preset.name)")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+
+                TextField("Tab name", text: Binding(
+                    get: { preset.name },
+                    set: { model.renamePreset(preset.id, to: $0) }
+                ))
+                .textFieldStyle(.roundedBorder)
+
                 TextField("Search files…", text: $fileFilter)
                     .textFieldStyle(.roundedBorder)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(filteredFiles, id: \.self) { path in
                             Button {
-                                model.selectFile(path)
-                                showingSettings = false
+                                model.updatePreset(preset.id, file: path, heading: preset.heading)
                             } label: {
                                 HStack {
                                     Text(path).font(.caption).lineLimit(1).truncationMode(.middle)
                                     Spacer()
-                                    if path == model.selectedFile {
+                                    if path == preset.file {
                                         Image(systemName: "checkmark").font(.caption2).foregroundStyle(.tint)
                                     }
                                 }
@@ -210,24 +356,17 @@ private struct SettingsPane: View {
                         }
                     }
                 }
-                .frame(maxHeight: 220)
-            }
+                .frame(maxHeight: 150)
 
-            group("Heading (optional)") {
                 HStack {
-                    TextField("e.g. ASAP Not Done", text: $headingField)
+                    TextField("Heading (optional)", text: $headingField)
                         .textFieldStyle(.roundedBorder)
-                        .onSubmit { model.applyHeading(headingField) }
-                    Button("Apply") { model.applyHeading(headingField) }
+                        .onSubmit { model.updatePreset(preset.id, file: preset.file, heading: headingField.trimmingCharacters(in: .whitespaces)) }
+                    Button("Apply") {
+                        model.updatePreset(preset.id, file: preset.file, heading: headingField.trimmingCharacters(in: .whitespaces))
+                    }
                 }
             }
-
-            Spacer()
-        }
-        .padding(14)
-        .onAppear { headingField = model.heading }
-        .fileImporter(isPresented: $importingVault, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { model.setVault(url) }
         }
     }
 
@@ -236,6 +375,47 @@ private struct SettingsPane: View {
             ? model.allFiles
             : model.allFiles.filter { $0.localizedCaseInsensitiveContains(fileFilter) }
         return Array(matches.prefix(60))
+    }
+
+    private func selectForEditing(_ id: UUID) {
+        editingID = id
+        fileFilter = ""
+        headingField = model.presets.first { $0.id == id }?.heading ?? ""
+    }
+
+    private func deletePreset(_ preset: Preset) {
+        model.deletePreset(preset.id)
+        selectForEditing(model.activePresetID)
+    }
+
+    // MARK: - Import / Export
+
+    private func runExport() {
+        actionError = nil
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "sidecar-tabs.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try model.exportData().write(to: url)
+        } catch {
+            actionError = "Export failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func runImport() {
+        actionError = nil
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try model.importData(try Data(contentsOf: url))
+            selectForEditing(model.activePresetID)
+        } catch {
+            actionError = "Import failed: not a valid tabs file."
+        }
     }
 
     @ViewBuilder
