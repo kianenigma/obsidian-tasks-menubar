@@ -11,6 +11,7 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var presets: [Preset]
     @Published private(set) var activePresetID: UUID
     @Published private(set) var vaultPath: String
+    @Published private(set) var windowSize: WindowSizePreset
 
     @Published private(set) var renderItems: [TaskListItem] = []
     @Published private(set) var allFiles: [String] = []
@@ -39,7 +40,13 @@ final class MenuBarModel: ObservableObject {
         presets = store.presets
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
+        windowSize = store.windowSize
         Task { await rescan() }
+    }
+
+    func setWindowSize(_ size: WindowSizePreset) {
+        store.setWindowSize(size)
+        sync()
     }
 
     var activePreset: Preset { store.activePreset }
@@ -135,6 +142,7 @@ final class MenuBarModel: ObservableObject {
         presets = store.presets
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
+        windowSize = store.windowSize
     }
 
     private func rebuild() {

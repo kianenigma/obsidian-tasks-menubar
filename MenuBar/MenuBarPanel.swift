@@ -23,7 +23,8 @@ struct MenuBarPanel: View {
             Divider()
             footer
         }
-        .frame(width: 400, height: 560)
+        .frame(width: model.windowSize.width, height: model.windowSize.height)
+        .animation(.easeInOut(duration: 0.15), value: model.windowSize)
     }
 
     // MARK: - Header / tab bar
@@ -294,6 +295,19 @@ private struct SettingsPane: View {
                 Label("Changing the vault erases all tabs and their settings.", systemImage: "exclamationmark.triangle")
                     .font(.caption2)
                     .foregroundStyle(.orange)
+            }
+
+            group("Window size") {
+                Picker("Window size", selection: Binding(
+                    get: { model.windowSize },
+                    set: { model.setWindowSize($0) }
+                )) {
+                    ForEach(WindowSizePreset.allCases) { size in
+                        Text(size.label).tag(size)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
 
             group("Backup") {

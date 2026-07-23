@@ -9,6 +9,8 @@ public final class PresetStore {
     public private(set) var presets: [Preset]
     public private(set) var activePresetID: UUID
     public private(set) var vaultPath: String
+    /// App-wide display size — a chrome preference, not vault config, so it survives vault changes.
+    public private(set) var windowSize: WindowSizePreset
 
     private let defaults: UserDefaults
 
@@ -16,6 +18,7 @@ public final class PresetStore {
         static let presets = "presets.v1"
         static let active = "activePresetID"
         static let vault = "vaultPath"
+        static let windowSize = "windowSize"
         // Legacy single-config keys, migrated once on first launch.
         static let legacyFile = "selectedFile"
         static let legacyHeading = "selectedHeading"
@@ -24,6 +27,8 @@ public final class PresetStore {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.vaultPath = defaults.string(forKey: Key.vault) ?? ""
+        self.windowSize = defaults.string(forKey: Key.windowSize)
+            .flatMap(WindowSizePreset.init(rawValue:)) ?? .compact
 
         let loaded = Self.loadPresets(from: defaults)
         self.presets = loaded
@@ -90,6 +95,11 @@ public final class PresetStore {
         persist()
     }
 
+    public func setWindowSize(_ size: WindowSizePreset) {
+        windowSize = size
+        persist()
+    }
+
     public func setActive(_ id: UUID) {
         guard presets.contains(where: { $0.id == id }) else { return }
         activePresetID = id
@@ -135,6 +145,7 @@ public final class PresetStore {
         }
         defaults.set(activePresetID.uuidString, forKey: Key.active)
         defaults.set(vaultPath, forKey: Key.vault)
+        defaults.set(windowSize.rawValue, forKey: Key.windowSize)
     }
 
     private static func loadPresets(from defaults: UserDefaults) -> [Preset] {

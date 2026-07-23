@@ -89,6 +89,31 @@ final class PresetStoreTests: XCTestCase {
         XCTAssertEqual(store.presets.count, 1, "switching vaults gives a clean slate")
     }
 
+    func testDefaultsToCompactWindowSize() {
+        let store = PresetStore(defaults: freshDefaults())
+        XCTAssertEqual(store.windowSize, .compact)
+    }
+
+    func testWindowSizeIsPersistedAndSurvivesVaultChange() {
+        let d = freshDefaults("winsize")
+        let store = PresetStore(defaults: d)
+        store.setWindowSize(.large)
+        store.setVault("/Users/me/Other")   // wipes tabs, but display size is not vault config
+
+        XCTAssertEqual(store.windowSize, .large, "changing vault keeps the window-size preference")
+        XCTAssertEqual(PresetStore(defaults: d).windowSize, .large, "window size persists across launches")
+    }
+
+    func testWindowSizeWidthGrowsMoreThanHeight() {
+        // Width should step up meaningfully; height stays almost the same.
+        XCTAssertLessThan(WindowSizePreset.compact.width, WindowSizePreset.normal.width)
+        XCTAssertLessThan(WindowSizePreset.normal.width, WindowSizePreset.large.width)
+
+        let widthSpread = WindowSizePreset.large.width - WindowSizePreset.compact.width
+        let heightSpread = WindowSizePreset.large.height - WindowSizePreset.compact.height
+        XCTAssertGreaterThan(widthSpread, heightSpread)
+    }
+
     func testPersistsAcrossInstances() {
         let d = freshDefaults("persist")
         let store = PresetStore(defaults: d)
