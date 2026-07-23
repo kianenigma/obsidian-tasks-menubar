@@ -1,31 +1,19 @@
 import Foundation
 import VaultKit
 
+/// macOS view model: a thin `ObservableObject` over the shared `PresetStore` (tabs + vault) and
+/// `TaskListBuilder` (rendering). All tab logic lives in VaultKit so iOS can reuse it; this layer
+/// only republishes state to SwiftUI and drives vault scanning.
 @MainActor
 final class MenuBarModel: ObservableObject {
-    enum RenderItem: Identifiable {
-        case heading(text: String, level: Int)
-        case literalTask(task: TaskItem, path: String)
-        case group(name: String, tasks: [IndexedTask])
-        case emptyBlock
-        case unsupported([String])
+    private let store: PresetStore
 
-        var id: String {
-            switch self {
-            case .heading(let t, let l): return "h\(l):\(t)"
-            case .literalTask(let t, _): return "t:\(t.statusSymbol):\(t.description):\(t.dueDate?.timeIntervalSince1970 ?? -1)"
-            case .group(let n, let tasks): return "g:\(n):\(tasks.first?.id ?? "∅"):\(tasks.count)"
-            case .emptyBlock: return "empty:\(UUID().uuidString)"
-            case .unsupported(let lines): return "u:\(lines.joined(separator: "|"))"
-            }
-        }
-    }
-
+    @Published private(set) var presets: [Preset]
+    @Published private(set) var activePresetID: UUID
     @Published private(set) var vaultPath: String
-    @Published private(set) var selectedFile: String
-    @Published private(set) var heading: String
+    @Published private(set) var windowSize: WindowSizePreset
 
-    @Published private(set) var renderItems: [RenderItem] = []
+    @Published private(set) var renderItems: [TaskListItem] = []
     @Published private(set) var allFiles: [String] = []
     @Published private(set) var taskCount = 0
     @Published private(set) var isScanning = false
@@ -34,19 +22,41 @@ final class MenuBarModel: ObservableObject {
 
     private var allTasks: [IndexedTask] = []
 
-    private enum Key {
-        static let vault = "vaultPath"
-        static let file = "selectedFile"
-        static let heading = "selectedHeading"
-    }
-
     init() {
-        let defaults = UserDefaults.standard
-        vaultPath = defaults.string(forKey: Key.vault) ?? ""
-        selectedFile = defaults.string(forKey: Key.file) ?? "Dashboard.md"
-        heading = defaults.string(forKey: Key.heading) ?? ""
+        // Local dev: `SIDECAR_DEV_VAULT=<path>` (see `just run-mac-sample`) runs against an isolated
+        // preferences suite and points at that vault on first launch — never touching the real
+        // config, so normal launches always restore whatever was last there.
+        let devVault = ProcessInfo.processInfo.environment["SIDECAR_DEV_VAULT"].flatMap {
+            $0.isEmpty ? nil : $0
+        }
+        let defaults = devVault != nil
+            ? (UserDefaults(suiteName: "io.parity.obsidian-sidecar.menubar.dev") ?? .standard)
+            : .standard
+
+        store = PresetStore(defaults: defaults)
+        if let devVault, store.vaultPath.isEmpty {
+            store.setVault(devVault)
+        }
+        presets = store.presets
+        activePresetID = store.activePresetID
+        vaultPath = store.vaultPath
+        windowSize = store.windowSize
         Task { await rescan() }
     }
+
+    func setWindowSize(_ size: WindowSizePreset) {
+        store.setWindowSize(size)
+        sync()
+    }
+
+    var activePreset: Preset { store.activePreset }
+    var vaultName: String { (vaultPath as NSString).lastPathComponent }
+
+    func obsidianURL(forFile path: String) -> URL {
+        ObsidianURL.open(vaultName: vaultName, file: path)
+    }
+
+    // MARK: - Vault scanning
 
     func rescan() async {
         guard !vaultPath.isEmpty else {
@@ -70,108 +80,85 @@ final class MenuBarModel: ObservableObject {
         rebuild()
     }
 
-    func selectFile(_ file: String) {
-        selectedFile = file
-        persist()
-        rebuild()
-    }
-
-    func applyHeading(_ value: String) {
-        heading = value.trimmingCharacters(in: .whitespaces)
-        persist()
-        rebuild()
-    }
-
-    func setVault(_ url: URL) {
-        vaultPath = url.path
-        persist()
-        Task { await rescan() }
-    }
-
     func refresh() {
         Task { await rescan() }
     }
 
-    var vaultName: String { (vaultPath as NSString).lastPathComponent }
+    // MARK: - Tab selection & CRUD
 
-    func obsidianURL(forFile path: String) -> URL {
-        ObsidianURL.open(vaultName: vaultName, file: path)
+    func selectPreset(_ id: UUID) {
+        store.setActive(id)
+        sync()
+        rebuild()
+    }
+
+    @discardableResult
+    func addPreset() -> Preset {
+        let preset = store.addPreset(name: "New Tab", file: activePreset.file, heading: "")
+        sync()
+        rebuild()
+        return preset
+    }
+
+    func renamePreset(_ id: UUID, to name: String) {
+        store.rename(id, to: name)
+        sync()
+    }
+
+    func updatePreset(_ id: UUID, file: String, heading: String) {
+        store.update(id, file: file, heading: heading)
+        sync()
+        if id == activePresetID { rebuild() }
+    }
+
+    func moveUp(_ id: UUID) { store.moveUp(id); sync() }
+    func moveDown(_ id: UUID) { store.moveDown(id); sync() }
+
+    func deletePreset(_ id: UUID) {
+        store.delete(id)
+        sync()
+        rebuild()
+    }
+
+    // MARK: - Vault & import/export
+
+    func setVault(_ url: URL) {
+        store.setVault(url.path)
+        sync()
+        Task { await rescan() }
+    }
+
+    func exportData() throws -> Data { try store.exportData() }
+
+    func importData(_ data: Data) throws {
+        try store.importData(data)
+        sync()
+        rebuild()
+    }
+
+    // MARK: - Internals
+
+    private func sync() {
+        presets = store.presets
+        activePresetID = store.activePresetID
+        vaultPath = store.vaultPath
+        windowSize = store.windowSize
     }
 
     private func rebuild() {
-        let fileURL = URL(fileURLWithPath: vaultPath).appendingPathComponent(selectedFile)
+        guard !vaultPath.isEmpty else { return }
+        let preset = activePreset
+        let fileURL = URL(fileURLWithPath: vaultPath).appendingPathComponent(preset.file)
         guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else {
             renderItems = []
             taskCount = 0
-            status = "Couldn't open \(selectedFile) — pick a file in settings."
+            status = "Couldn't open \(preset.file) — pick a file in settings."
             return
         }
-        let onlyHeading = heading.isEmpty ? nil : heading
-        let result = Self.render(content: content, filePath: selectedFile, allTasks: allTasks, onlyHeading: onlyHeading)
+        let onlyHeading = preset.heading.isEmpty ? nil : preset.heading
+        let result = TaskListBuilder.build(content: content, filePath: preset.file, allTasks: allTasks, onlyHeading: onlyHeading)
         renderItems = result.items
         taskCount = result.count
         status = result.items.isEmpty ? "Nothing to show for this file/heading yet." : nil
-    }
-
-    private static func render(
-        content: String,
-        filePath: String,
-        allTasks: [IndexedTask],
-        onlyHeading: String?
-    ) -> (items: [RenderItem], count: Int) {
-        let doc = MarkdownDocument(content: content)
-        let headings = doc.headings()
-        let literalByHeading = Dictionary(
-            grouping: doc.indexedTasks().filter { $0.task.isActionable },
-            by: { $0.heading }
-        )
-        let queriesByHeading = Dictionary(grouping: doc.taskQueryBlocks(), by: { $0.heading })
-
-        var sectionOrder: [String?] = [nil]
-        for h in headings where !sectionOrder.contains(h.text) { sectionOrder.append(h.text) }
-
-        var items: [RenderItem] = []
-        var count = 0
-
-        for section in sectionOrder {
-            if let onlyHeading, section != onlyHeading { continue }
-            let literal = (literalByHeading[section] ?? []).sorted { $0.lineNumber < $1.lineNumber }
-            let blocks = queriesByHeading[section] ?? []
-            guard !literal.isEmpty || !blocks.isEmpty else { continue }
-
-            if let name = section {
-                let level = headings.first { $0.text == name }?.level ?? 2
-                items.append(.heading(text: name, level: level))
-            }
-
-            for entry in literal {
-                items.append(.literalTask(task: entry.task, path: filePath))
-                count += 1
-            }
-
-            for block in blocks {
-                let query = TasksQuery.parse(block.query)
-                let groups = query.apply(to: allTasks).filter { !$0.tasks.isEmpty }
-                if groups.isEmpty {
-                    items.append(.emptyBlock)
-                } else {
-                    for group in groups {
-                        items.append(.group(name: group.name, tasks: group.tasks))
-                        count += group.tasks.count
-                    }
-                }
-                if !query.unsupportedLines.isEmpty {
-                    items.append(.unsupported(query.unsupportedLines))
-                }
-            }
-        }
-        return (items, count)
-    }
-
-    private func persist() {
-        let defaults = UserDefaults.standard
-        defaults.set(vaultPath, forKey: Key.vault)
-        defaults.set(selectedFile, forKey: Key.file)
-        defaults.set(heading, forKey: Key.heading)
     }
 }
