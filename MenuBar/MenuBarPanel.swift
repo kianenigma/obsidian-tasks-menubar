@@ -414,15 +414,11 @@ private struct SettingsPane: View {
                 ))
                 .textFieldStyle(.roundedBorder)
 
-                TextField("Search files…", text: $fileFilter)
+                TextField("Search files… · current: \(preset.file)", text: $fileFilter)
                     .textFieldStyle(.roundedBorder)
-                ScrollView {
-                    if fileFilter.isEmpty {
-                        Text("Type to search files. Current: \(preset.file)")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(6)
-                    } else {
+                // The results box only exists while searching, so it consumes no height when empty.
+                if !fileFilter.isEmpty {
+                    ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             ForEach(filteredFiles, id: \.self) { path in
                                 Button {
@@ -443,10 +439,10 @@ private struct SettingsPane: View {
                         }
                         .padding(4)
                     }
+                    .frame(height: 150)
+                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.1)))
                 }
-                .frame(height: 150)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.1)))
 
                 HStack {
                     TextField("Heading (optional)", text: $headingField)
