@@ -272,7 +272,8 @@ private struct SettingsPane: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            // Header stays pinned so "Back to tasks" is always reachable, however many tabs exist.
             HStack {
                 Button { showingSettings = false } label: {
                     Label("Back to tasks", systemImage: "chevron.backward")
@@ -281,50 +282,58 @@ private struct SettingsPane: View {
                 Spacer()
                 Text("Settings").font(.headline).foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
             Divider()
 
-            group("Vault") {
-                HStack {
-                    Text(model.vaultPath.isEmpty ? "None selected" : (model.vaultPath as NSString).lastPathComponent)
-                        .font(.callout).lineLimit(1).truncationMode(.middle)
-                        .foregroundStyle(model.vaultPath.isEmpty ? Color.secondary : Color.primary)
-                    Spacer()
-                    Button(model.vaultPath.isEmpty ? "Choose…" : "Change…") { chooseVault() }
-                }
-                DetectionBadges(validation: model.validation)
-                Label("Changing the vault erases all tabs and their settings.", systemImage: "exclamationmark.triangle")
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-            }
+            // The form scrolls; Vault + Tabs up top, Backup + Window size at the bottom.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    group("Vault") {
+                        HStack {
+                            Text(model.vaultPath.isEmpty ? "None selected" : (model.vaultPath as NSString).lastPathComponent)
+                                .font(.callout).lineLimit(1).truncationMode(.middle)
+                                .foregroundStyle(model.vaultPath.isEmpty ? Color.secondary : Color.primary)
+                            Spacer()
+                            Button(model.vaultPath.isEmpty ? "Choose…" : "Change…") { chooseVault() }
+                        }
+                        DetectionBadges(validation: model.validation)
+                        Label("Changing the vault erases all tabs and their settings.", systemImage: "exclamationmark.triangle")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
 
-            group("Window size") {
-                Picker("Window size", selection: Binding(
-                    get: { model.windowSize },
-                    set: { model.setWindowSize($0) }
-                )) {
-                    ForEach(WindowSizePreset.allCases) { size in
-                        Text(size.label).tag(size)
+                    tabsSection
+
+                    Divider()
+
+                    group("Backup") {
+                        HStack {
+                            Button { runExport() } label: { Label("Export tabs…", systemImage: "square.and.arrow.up") }
+                            Button { runImport() } label: { Label("Import tabs…", systemImage: "square.and.arrow.down") }
+                        }
+                        if let actionError {
+                            Text(actionError).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                        }
+                    }
+
+                    group("Window size") {
+                        Picker("Window size", selection: Binding(
+                            get: { model.windowSize },
+                            set: { model.setWindowSize($0) }
+                        )) {
+                            ForEach(WindowSizePreset.allCases) { size in
+                                Text(size.label).tag(size)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                .padding(14)
             }
-
-            group("Backup") {
-                HStack {
-                    Button { runExport() } label: { Label("Export tabs…", systemImage: "square.and.arrow.up") }
-                    Button { runImport() } label: { Label("Import tabs…", systemImage: "square.and.arrow.down") }
-                }
-                if let actionError {
-                    Text(actionError).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                }
-            }
-
-            tabsSection
-
-            Spacer()
         }
-        .padding(14)
         .onAppear {
             editingID = model.activePresetID
             headingField = editingPreset?.heading ?? ""
@@ -343,11 +352,19 @@ private struct SettingsPane: View {
     @ViewBuilder
     private var tabsSection: some View {
         group("Tabs") {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(model.presets) { preset in
-                    tabRow(preset)
+            // Fixed-height, scrollable box so 10+ tabs never push the rest of the form off-screen.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(model.presets) { preset in
+                        tabRow(preset)
+                    }
                 }
+                .padding(4)
             }
+            .frame(height: 124)
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.1)))
+
             Button { model.addPreset(); selectForEditing(model.activePresetID) } label: {
                 Label("Add Tab", systemImage: "plus")
             }
@@ -418,8 +435,11 @@ private struct SettingsPane: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(4)
                 }
-                .frame(maxHeight: 150)
+                .frame(height: 150)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.1)))
 
                 HStack {
                     TextField("Heading (optional)", text: $headingField)
