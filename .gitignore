@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+*.swp
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.moved-aside
+*.xccheckout
+*.xcscmblueprint
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Xcode project is generated from project.yml via XcodeGen (`just gen`)
+*.xcodeproj/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Distribution artifacts
+dist/
+
+# Local tooling / editor state
+.omo/
+.codegraph
+
+# Claude Code local settings
+.claude/settings.local.json

@@ -1,0 +1,147 @@
+import XCTest
+@testable import VaultKit
+
+final class TaskParserTests: XCTestCase {
+    func testRejectsNonTaskLines() {
+        XCTAssertNil(TaskParser.parse(line: "Just a paragraph"))
+        XCTAssertNil(TaskParser.parse(line: "# Heading"))
+        XCTAssertNil(TaskParser.parse(line: "- not a checkbox"))
+        XCTAssertNil(TaskParser.parse(line: ""))
+    }
+
+    func testPlainOpenAndDoneTasks() {
+        let open = TaskParser.parse(line: "- [ ] Buy milk")
+        XCTAssertEqual(open?.description, "Buy milk")
+        XCTAssertEqual(open?.isDone, false)
+
+        let done = TaskParser.parse(line: "- [x] Buy milk")
+        XCTAssertEqual(done?.isDone, true)
+
+        let doneUpper = TaskParser.parse(line: "- [X] Buy milk")
+        XCTAssertEqual(doneUpper?.isDone, true)
+    }
+
+    func testAllListMarkers() {
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] dash")?.description, "dash")
+        XCTAssertEqual(TaskParser.parse(line: "* [ ] star")?.description, "star")
+        XCTAssertEqual(TaskParser.parse(line: "+ [ ] plus")?.description, "plus")
+    }
+
+    func testPriorityEmoji() {
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] Urgent thing ⏫")?.priority, .high)
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] Top 🔺")?.priority, .highest)
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] Mid 🔼")?.priority, .medium)
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] Low 🔽")?.priority, .low)
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] Bottom ⏬")?.priority, .lowest)
+    }
+
+    func testDueDateExtraction() {
+        let t = TaskParser.parse(line: "- [ ] Submit report 📅 2026-06-01")
+        XCTAssertEqual(t?.description, "Submit report")
+        XCTAssertEqual(t?.dueDate, isoDate("2026-06-01"))
+    }
+
+    func testAllDateFields() {
+        let line = "- [x] Finish project ➕ 2026-01-01 🛫 2026-02-01 ⏳ 2026-03-01 📅 2026-04-01 ✅ 2026-05-01"
+        let t = TaskParser.parse(line: line)
+        XCTAssertEqual(t?.description, "Finish project")
+        XCTAssertEqual(t?.createdDate, isoDate("2026-01-01"))
+        XCTAssertEqual(t?.startDate, isoDate("2026-02-01"))
+        XCTAssertEqual(t?.scheduledDate, isoDate("2026-03-01"))
+        XCTAssertEqual(t?.dueDate, isoDate("2026-04-01"))
+        XCTAssertEqual(t?.doneDate, isoDate("2026-05-01"))
+    }
+
+    func testRecurrenceTokenRunsUntilNextEmoji() {
+        let t = TaskParser.parse(line: "- [ ] Water plants 🔁 every week 📅 2026-05-30")
+        XCTAssertEqual(t?.description, "Water plants")
+        XCTAssertEqual(t?.recurrence, "every week")
+        XCTAssertEqual(t?.dueDate, isoDate("2026-05-30"))
+    }
+
+    func testTagsExtractedInline() {
+        let t = TaskParser.parse(line: "- [ ] Review PR #work #urgent 📅 2026-05-30")
+        XCTAssertEqual(t?.description, "Review PR")
+        XCTAssertEqual(t?.tags.sorted(), ["urgent", "work"])
+        XCTAssertEqual(t?.dueDate, isoDate("2026-05-30"))
+    }
+
+    func testNestedTagWithSlash() {
+        let t = TaskParser.parse(line: "- [ ] Stuff #work/inbox")
+        XCTAssertEqual(t?.tags, ["work/inbox"])
+    }
+
+    func testTokensInArbitraryOrder() {
+        let t = TaskParser.parse(line: "- [ ] Thing 📅 2026-05-30 ⏫ #x")
+        XCTAssertEqual(t?.description, "Thing")
+        XCTAssertEqual(t?.dueDate, isoDate("2026-05-30"))
+        XCTAssertEqual(t?.priority, .high)
+        XCTAssertEqual(t?.tags, ["x"])
+    }
+
+    func testLeadingIndentationAllowed() {
+        let t = TaskParser.parse(line: "    - [ ] Indented item ⏫")
+        XCTAssertEqual(t?.description, "Indented item")
+        XCTAssertEqual(t?.priority, .high)
+    }
+
+    func testCustomStatusSymbols() {
+        let inProgress = TaskParser.parse(line: "- [/] Building feature")
+        XCTAssertEqual(inProgress?.description, "Building feature")
+        XCTAssertEqual(inProgress?.isDone, false)
+        XCTAssertEqual(inProgress?.statusSymbol, "/")
+        XCTAssertEqual(inProgress?.isActionable, true)
+
+        let cancelled = TaskParser.parse(line: "- [-] Abandoned idea")
+        XCTAssertEqual(cancelled?.isDone, false)
+        XCTAssertEqual(cancelled?.isCancelled, true)
+        XCTAssertEqual(cancelled?.isActionable, false)
+
+        let custom = TaskParser.parse(line: "- [b] Bookmarked")
+        XCTAssertEqual(custom?.statusSymbol, "b")
+        XCTAssertEqual(custom?.isActionable, true)
+    }
+
+    func testRejectsEmptyOrMalformedCheckbox() {
+        XCTAssertNil(TaskParser.parse(line: "- [] no status char"))   // empty brackets
+        XCTAssertNil(TaskParser.parse(line: "- [x]no space after bracket"))
+        XCTAssertNil(TaskParser.parse(line: "- [link](https://example.com)")) // markdown link, not a task
+    }
+
+    func testStatusSymbolRoundTrips() {
+        for line in ["- [/] In progress", "- [-] Cancelled", "- [b] Custom"] {
+            guard let parsed = TaskParser.parse(line: line) else { XCTFail("parse \(line)"); continue }
+            XCTAssertEqual(TaskRenderer.render(parsed), line)
+        }
+    }
+
+    func testRoundTripParseRender() {
+        let originals = [
+            "- [ ] Buy milk",
+            "- [x] Old task ✅ 2026-05-20",
+            "- [ ] Submit report ⏫ 📅 2026-06-01",
+            "- [ ] Water plants 🔁 every week 📅 2026-05-30",
+            "- [ ] Review PR #work ⏫ 📅 2026-05-25"
+        ]
+        for original in originals {
+            guard let parsed = TaskParser.parse(line: original) else {
+                XCTFail("Failed to parse: \(original)"); continue
+            }
+            let rendered = TaskRenderer.render(parsed)
+            guard let reparsed = TaskParser.parse(line: rendered) else {
+                XCTFail("Failed to reparse rendered output: \(rendered)"); continue
+            }
+            XCTAssertEqual(parsed, reparsed, "Round trip differs.\n  Original:  \(original)\n  Rendered:  \(rendered)")
+        }
+    }
+
+    // MARK: - helpers
+
+    private func isoDate(_ s: String) -> Date {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: s)!
+    }
+}

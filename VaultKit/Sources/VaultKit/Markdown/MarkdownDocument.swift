@@ -1,0 +1,258 @@
+import Foundation
+
+/// Pure-string operations over a markdown document. No external parser — we only need
+/// heading-aware section boundaries and task-line manipulation. Preserves untouched lines verbatim.
+public struct MarkdownDocument: Equatable, Sendable {
+    public var lines: [String]
+
+    public init(content: String) {
+        // Preserve a trailing-newline distinction: if the file ends with "\n", the split produces an empty last element.
+        // We round-trip that by re-joining with "\n" later.
+        self.lines = content.components(separatedBy: "\n")
+    }
+
+    public func renderedContent() -> String { lines.joined(separator: "\n") }
+
+    public struct Heading: Equatable, Sendable {
+        public let lineNumber: Int   // 0-based
+        public let level: Int        // 1...6
+        public let text: String      // heading text without the leading #s
+    }
+
+    /// All ATX-style headings in the document. (Setext headings — `===`/`---` underlines — are not supported in MVP.)
+    /// Lines inside fenced code blocks (```` ``` ````/`~~~`) are ignored — a `#`-prefixed line inside a
+    /// ```` ```tasks ````/```` ```dataview ```` block is content, not a heading.
+    public func headings() -> [Heading] {
+        let fenced = fencedLineFlags()
+        var result: [Heading] = []
+        for (i, line) in lines.enumerated() {
+            if fenced[i] { continue }
+            if let h = parseHeading(line) {
+                result.append(Heading(lineNumber: i, level: h.level, text: h.text))
+            }
+        }
+        return result
+    }
+
+    /// Returns the line range `[start, end)` (0-based) of the body under the given heading.
+    /// Body ends at the next heading of equal-or-higher level, or EOF.
+    /// Returns nil if no matching heading is found. Headings inside fenced code blocks are ignored.
+    public func bodyRange(underHeading headingText: String) -> Range<Int>? {
+        let target = headingText.trimmingCharacters(in: .whitespaces)
+        let fenced = fencedLineFlags()
+        var headingIndex: Int? = nil
+        var headingLevel = 0
+        for (i, line) in lines.enumerated() {
+            guard !fenced[i], let h = parseHeading(line) else { continue }
+            if h.text == target {
+                headingIndex = i
+                headingLevel = h.level
+                break
+            }
+        }
+        guard let start = headingIndex else { return nil }
+
+        let bodyStart = start + 1
+        var bodyEnd = lines.count
+        for i in bodyStart..<lines.count {
+            if fenced[i] { continue }
+            if let h = parseHeading(lines[i]), h.level <= headingLevel {
+                bodyEnd = i
+                break
+            }
+        }
+        return bodyStart..<bodyEnd
+    }
+
+    /// Insert a fully-rendered task line at the *top*: right after the given heading line, or — when
+    /// `underHeading` is nil — at the top of the file (after any YAML frontmatter block). Creates the
+    /// heading at EOF if it's missing. Returns the resulting line number.
+    @discardableResult
+    public mutating func prependTaskLine(_ line: String, underHeading: String?) -> Int {
+        // Strip any newlines the caller accidentally included.
+        let cleanLine = line.replacingOccurrences(of: "\n", with: " ")
+
+        if let heading = underHeading {
+            guard let range = bodyRange(underHeading: heading) else {
+                // Heading missing — create it at EOF, then insert underneath.
+                appendHeadingAtEnd(heading)
+                return prependTaskLine(cleanLine, underHeading: heading)
+            }
+            // Top of the section = the first line after the heading.
+            let insertAt = range.lowerBound
+            lines.insert(cleanLine, at: insertAt)
+            return insertAt
+        } else {
+            let insertAt = topContentIndex()
+            lines.insert(cleanLine, at: insertAt)
+            return insertAt
+        }
+    }
+
+    /// Index of the first line below a leading YAML frontmatter block (`---` … `---`), else 0.
+    private func topContentIndex() -> Int {
+        guard lines.first?.trimmingCharacters(in: .whitespaces) == "---" else { return 0 }
+        for i in 1..<lines.count where lines[i].trimmingCharacters(in: .whitespaces) == "---" {
+            return i + 1
+        }
+        return 0 // unterminated frontmatter — treat as none
+    }
+
+    /// Tasks parsed from the body under the given heading. If `heading` is nil, scans the whole file.
+    public func tasks(underHeading heading: String?) -> [LocatedTask] {
+        let range: Range<Int>
+        if let h = heading {
+            guard let r = bodyRange(underHeading: h) else { return [] }
+            range = r
+        } else {
+            range = 0..<lines.count
+        }
+        let fenced = fencedLineFlags()
+        var result: [LocatedTask] = []
+        for i in range where !fenced[i] {
+            if let item = TaskParser.parse(line: lines[i]) {
+                result.append(LocatedTask(lineNumber: i, task: item))
+            }
+        }
+        return result
+    }
+
+    // MARK: - Private helpers
+
+    /// Per-line flag: true when the line lies inside a fenced code block, *including* the opening and
+    /// closing fence delimiter lines themselves. Supports ```` ``` ```` and `~~~` fences (optionally
+    /// indented up to 3 spaces, with an info string like `tasks`/`dataview`/`base` after the fence).
+    /// A closing fence must use the same character and be at least as long as the opener.
+    func fencedLineFlags() -> [Bool] {
+        var flags = [Bool](repeating: false, count: lines.count)
+        var openChar: Character? = nil
+        var openLen = 0
+        for (i, line) in lines.enumerated() {
+            if let fence = fenceDelimiter(line) {
+                if let oc = openChar {
+                    // Inside a block: only a matching, long-enough delimiter closes it.
+                    flags[i] = true
+                    if fence.char == oc && fence.count >= openLen {
+                        openChar = nil
+                        openLen = 0
+                    }
+                } else {
+                    // Opening a new block.
+                    openChar = fence.char
+                    openLen = fence.count
+                    flags[i] = true
+                }
+            } else if openChar != nil {
+                flags[i] = true
+            }
+        }
+        return flags
+    }
+
+    /// If the line is a code-fence delimiter, returns its fence character, run length, and info string
+    /// (the text after the backticks, e.g. `tasks` in ```` ```tasks ````).
+    private func fenceDelimiter(_ line: String) -> (char: Character, count: Int, info: String)? {
+        var idx = line.startIndex
+        var indent = 0
+        while idx < line.endIndex, line[idx] == " ", indent < 3 {
+            indent += 1
+            idx = line.index(after: idx)
+        }
+        guard idx < line.endIndex, line[idx] == "`" || line[idx] == "~" else { return nil }
+        let fenceChar = line[idx]
+        var count = 0
+        while idx < line.endIndex, line[idx] == fenceChar {
+            count += 1
+            idx = line.index(after: idx)
+        }
+        guard count >= 3 else { return nil }
+        // Backtick fences cannot contain backticks in their info string; tildes are unrestricted.
+        if fenceChar == "`", line[idx...].contains("`") { return nil }
+        let info = String(line[idx...]).trimmingCharacters(in: .whitespaces)
+        return (fenceChar, count, info)
+    }
+
+    private struct HeadingParse { let level: Int; let text: String }
+
+    private func parseHeading(_ line: String) -> HeadingParse? {
+        var idx = line.startIndex
+        while idx < line.endIndex, line[idx] == " " { idx = line.index(after: idx) }
+        var level = 0
+        while idx < line.endIndex, line[idx] == "#", level < 6 {
+            level += 1
+            idx = line.index(after: idx)
+        }
+        guard level > 0 else { return nil }
+        guard idx < line.endIndex, line[idx] == " " else { return nil }
+        let text = String(line[line.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+        return HeadingParse(level: level, text: text)
+    }
+
+    private mutating func appendHeadingAtEnd(_ heading: String) {
+        stripTrailingEmptyLines()
+        if !lines.isEmpty { lines.append("") }
+        lines.append("## \(heading)")
+        lines.append("")
+    }
+
+    private mutating func stripTrailingEmptyLines() {
+        while let last = lines.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
+            lines.removeLast()
+        }
+    }
+}
+
+public extension MarkdownDocument {
+    func indexedTasks() -> [(task: TaskItem, heading: String?, lineNumber: Int)] {
+        let fenced = fencedLineFlags()
+        var currentHeading: String?
+        var out: [(task: TaskItem, heading: String?, lineNumber: Int)] = []
+        for (i, line) in lines.enumerated() {
+            if fenced[i] { continue }
+            if let h = parseHeading(line) {
+                currentHeading = h.text
+                continue
+            }
+            if let item = TaskParser.parse(line: line) {
+                out.append((task: item, heading: currentHeading, lineNumber: i))
+            }
+        }
+        return out
+    }
+
+    func taskQueryBlocks() -> [(heading: String?, query: String)] {
+        var out: [(heading: String?, query: String)] = []
+        var currentHeading: String?
+        var openChar: Character?
+        var openLen = 0
+        var openInfo = ""
+        var body: [String] = []
+        for line in lines {
+            if let fence = fenceDelimiter(line) {
+                if let oc = openChar {
+                    if fence.char == oc && fence.count >= openLen {
+                        if openInfo.lowercased() == "tasks" {
+                            out.append((heading: currentHeading, query: body.joined(separator: "\n")))
+                        }
+                        openChar = nil
+                        openLen = 0
+                        openInfo = ""
+                        body = []
+                    } else {
+                        body.append(line)
+                    }
+                } else {
+                    openChar = fence.char
+                    openLen = fence.count
+                    openInfo = fence.info
+                    body = []
+                }
+            } else if openChar != nil {
+                body.append(line)
+            } else if let h = parseHeading(line) {
+                currentHeading = h.text
+            }
+        }
+        return out
+    }
+}
