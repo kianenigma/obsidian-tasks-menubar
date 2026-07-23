@@ -85,19 +85,23 @@ struct MenuBarPanel: View {
     private var content: some View {
         if model.vaultPath.isEmpty {
             VStack(spacing: 10) {
-                Image(systemName: "folder.badge.questionmark")
+                Image(systemName: "checklist")
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-                Text("Choose your vault").font(.headline)
-                Text("Pick the folder with your notes. Any folder works — Obsidian or not.")
+                    .foregroundStyle(.tint)
+                Text("Welcome to Obsidian Sidecar").font(.headline)
+                Text("Glance at your tasks from the menu bar. Start by choosing the folder with your notes — any folder works, Obsidian or not. You can fine-tune tabs anytime in Settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button("Choose Folder…") { showingSettings = true }
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Choose Vault…") { NativePanel.chooseFolder { model.setVault($0) } }
                     .buttonStyle(.borderedProminent)
+                Button("Open Settings") { showingSettings = true }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding()
+            .padding(24)
         } else if let status = model.status {
             VStack(spacing: 8) {
                 if model.isScanning { ProgressView() }
@@ -186,6 +190,51 @@ struct MenuBarPanel: View {
     }
 }
 
+/// Reliable native open/save panels for a menu-bar (accessory) app.
+///
+/// A `MenuBarExtra(.window)` popover resigns key the moment a panel appears, which dismisses the
+/// popover and tears down the SwiftUI view. Driving pickers through a `.fileImporter` binding
+/// therefore leaves the binding stuck (the picker "vanishes" and never re-presents), and a nested
+/// `runModal()` fights the teardown. Instead: activate the app, present non-modally with `begin`,
+/// and route the URL straight to a completion handler — no SwiftUI state to get stuck.
+enum NativePanel {
+    static func chooseFolder(completion: @escaping (URL) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        present(panel, completion: completion)
+    }
+
+    static func openJSON(completion: @escaping (URL) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.json]
+        present(panel, completion: completion)
+    }
+
+    static func saveJSON(named name: String, completion: @escaping (URL) -> Void) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [.json]
+        present(panel, completion: completion)
+    }
+
+    // NSOpenPanel is an NSSavePanel subclass, so this presents both. `begin` reports back on the
+    // main queue, so touching the model/@State from the completion is safe.
+    private static func present(_ panel: NSSavePanel, completion: @escaping (URL) -> Void) {
+        NSApp.activate(ignoringOtherApps: true)
+        panel.level = .modalPanel
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            completion(url)
+        }
+    }
+}
+
 private struct TabPill: View {
     let title: String
     let isActive: Bool
@@ -215,7 +264,6 @@ private struct SettingsPane: View {
     @State private var fileFilter = ""
     @State private var headingField = ""
     @State private var editingID: UUID?
-    @State private var importingVault = false
     @State private var actionError: String?
 
     private var editingPreset: Preset? {
@@ -240,11 +288,12 @@ private struct SettingsPane: View {
                         .font(.callout).lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(model.vaultPath.isEmpty ? Color.secondary : Color.primary)
                     Spacer()
-                    Button(model.vaultPath.isEmpty ? "Choose…" : "Change…") { importingVault = true }
+                    Button(model.vaultPath.isEmpty ? "Choose…" : "Change…") { chooseVault() }
                 }
                 DetectionBadges(validation: model.validation)
-                Text("Changing the vault clears all tabs.")
-                    .font(.caption2).foregroundStyle(.tertiary)
+                Label("Changing the vault erases all tabs and their settings.", systemImage: "exclamationmark.triangle")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
             }
 
             group("Backup") {
@@ -266,12 +315,12 @@ private struct SettingsPane: View {
             editingID = model.activePresetID
             headingField = editingPreset?.heading ?? ""
         }
-        .fileImporter(isPresented: $importingVault, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result {
-                model.setVault(url)
-                editingID = model.activePresetID
-                headingField = editingPreset?.heading ?? ""
-            }
+    }
+
+    private func chooseVault() {
+        NativePanel.chooseFolder { url in
+            model.setVault(url)
+            selectForEditing(model.activePresetID)
         }
     }
 
@@ -392,29 +441,24 @@ private struct SettingsPane: View {
 
     private func runExport() {
         actionError = nil
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "sidecar-tabs.json"
-        panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try model.exportData().write(to: url)
-        } catch {
-            actionError = "Export failed: \(error.localizedDescription)"
+        NativePanel.saveJSON(named: "sidecar-tabs.json") { url in
+            do {
+                try model.exportData().write(to: url)
+            } catch {
+                actionError = "Export failed: \(error.localizedDescription)"
+            }
         }
     }
 
     private func runImport() {
         actionError = nil
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try model.importData(try Data(contentsOf: url))
-            selectForEditing(model.activePresetID)
-        } catch {
-            actionError = "Import failed: not a valid tabs file."
+        NativePanel.openJSON { url in
+            do {
+                try model.importData(try Data(contentsOf: url))
+                selectForEditing(model.activePresetID)
+            } catch {
+                actionError = "Import failed: not a valid tabs file."
+            }
         }
     }
 

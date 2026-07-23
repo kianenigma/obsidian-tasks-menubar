@@ -22,7 +22,20 @@ final class MenuBarModel: ObservableObject {
     private var allTasks: [IndexedTask] = []
 
     init() {
-        store = PresetStore()
+        // Local dev: `SIDECAR_DEV_VAULT=<path>` (see `just run-mac-sample`) runs against an isolated
+        // preferences suite and points at that vault on first launch — never touching the real
+        // config, so normal launches always restore whatever was last there.
+        let devVault = ProcessInfo.processInfo.environment["SIDECAR_DEV_VAULT"].flatMap {
+            $0.isEmpty ? nil : $0
+        }
+        let defaults = devVault != nil
+            ? (UserDefaults(suiteName: "io.parity.obsidian-sidecar.menubar.dev") ?? .standard)
+            : .standard
+
+        store = PresetStore(defaults: defaults)
+        if let devVault, store.vaultPath.isEmpty {
+            store.setVault(devVault)
+        }
         presets = store.presets
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
