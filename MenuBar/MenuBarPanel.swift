@@ -417,25 +417,32 @@ private struct SettingsPane: View {
                 TextField("Search files…", text: $fileFilter)
                     .textFieldStyle(.roundedBorder)
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(filteredFiles, id: \.self) { path in
-                            Button {
-                                model.updatePreset(preset.id, file: path, heading: preset.heading)
-                            } label: {
-                                HStack {
-                                    Text(path).font(.caption).lineLimit(1).truncationMode(.middle)
-                                    Spacer()
-                                    if path == preset.file {
-                                        Image(systemName: "checkmark").font(.caption2).foregroundStyle(.tint)
+                    if fileFilter.isEmpty {
+                        Text("Type to search files. Current: \(preset.file)")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(6)
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(filteredFiles, id: \.self) { path in
+                                Button {
+                                    model.updatePreset(preset.id, file: path, heading: preset.heading)
+                                } label: {
+                                    HStack {
+                                        Text(path).font(.caption).lineLimit(1).truncationMode(.middle)
+                                        Spacer()
+                                        if path == preset.file {
+                                            Image(systemName: "checkmark").font(.caption2).foregroundStyle(.tint)
+                                        }
                                     }
+                                    .contentShape(Rectangle())
+                                    .padding(.vertical, 3)
                                 }
-                                .contentShape(Rectangle())
-                                .padding(.vertical, 3)
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .padding(4)
                     }
-                    .padding(4)
                 }
                 .frame(height: 150)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
@@ -454,10 +461,8 @@ private struct SettingsPane: View {
     }
 
     private var filteredFiles: [String] {
-        let matches = fileFilter.isEmpty
-            ? model.allFiles
-            : model.allFiles.filter { $0.localizedCaseInsensitiveContains(fileFilter) }
-        return Array(matches.prefix(60))
+        guard !fileFilter.isEmpty else { return [] }
+        return Array(model.allFiles.filter { $0.localizedCaseInsensitiveContains(fileFilter) }.prefix(60))
     }
 
     private func selectForEditing(_ id: UUID) {
