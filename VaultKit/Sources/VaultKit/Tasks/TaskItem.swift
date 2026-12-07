@@ -77,8 +77,8 @@ public struct TaskItem: Equatable, Hashable, Codable, Sendable {
     public var isActionable: Bool { !isDone && !isCancelled }
 }
 
-/// A task paired with its location in a markdown file — used by VaultStore
-/// to round-trip edits back to disk while preserving line numbers for UI identity.
+/// A task paired with its 0-based line number in a markdown file — the line number doubles as a
+/// stable identity for UI lists and is what a future write path would use to edit the line in place.
 public struct LocatedTask: Equatable, Hashable, Sendable, Identifiable {
     public let lineNumber: Int
     public let task: TaskItem

@@ -4,7 +4,7 @@ import Foundation
 /// and the single global vault path, all backed by `UserDefaults`. Guarantees the list is
 /// never empty and the active id always points at a real preset.
 ///
-/// Shared (not `@MainActor`, no SwiftUI) so iOS can reuse it; the macOS `MenuBarModel` wraps it.
+/// Plain Foundation (not `@MainActor`, no SwiftUI) so it's unit-testable; `MenuBarModel` wraps it.
 public final class PresetStore {
     public private(set) var presets: [Preset]
     public private(set) var activePresetID: UUID
@@ -112,6 +112,28 @@ public final class PresetStore {
         presets = [Self.seedPreset()]
         activePresetID = presets[0].id
         persist()
+    }
+
+    // MARK: - Migration
+
+    /// Every key `PresetStore` persists. Used to carry settings across a bundle-ID change.
+    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.legacyFile, Key.legacyHeading]
+
+    /// One-time copy of settings from an older preferences domain (e.g. a previous bundle ID) into
+    /// `target`. Only runs when `target` has never been used, so it can't clobber newer settings.
+    /// Returns true when something was copied.
+    @discardableResult
+    public static func migrate(from source: UserDefaults, to target: UserDefaults) -> Bool {
+        let targetUsed = persistedKeys.contains { target.object(forKey: $0) != nil }
+        guard !targetUsed else { return false }
+        var copied = false
+        for key in persistedKeys {
+            if let value = source.object(forKey: key) {
+                target.set(value, forKey: key)
+                copied = true
+            }
+        }
+        return copied
     }
 
     // MARK: - Import / Export

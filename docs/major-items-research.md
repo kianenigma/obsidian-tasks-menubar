@@ -1,5 +1,9 @@
 # Major Items — Research Conclusions
 
+> **Historical.** Written when this project also had an iOS app + widget (removed in favour of the
+> macOS menu-bar app only; the iOS code lives on at the `ios-prototype` git tag). The Tasks-plugin
+> findings below still describe how the query engine in `VaultKit` was designed.
+
 Durable record of the feasibility research for the two "major" goals in `PROMPT.md`:
 resolving Obsidian **Tasks query blocks** and **Bases** in the widget. Captured 2026-06-13.
 This is the reference for the checkpoint decision; `TASKS.md` tracks day-to-day status.

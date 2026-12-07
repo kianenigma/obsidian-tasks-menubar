@@ -1,8 +1,8 @@
 import Foundation
 
 /// Walks a vault folder and returns every task in every `.md` file, tagged with its location.
-/// This is the whole-vault collection step a `tasks` query resolves against. It's fine to run in a
-/// full app (like the macOS menu-bar app); it is deliberately NOT meant for a memory-capped widget.
+/// This is the whole-vault collection step a `tasks` query resolves against. It runs off the main
+/// actor in the menu-bar app; cost is linear in the vault's markdown size.
 public enum VaultScanner {
     public static func scan(root: URL) -> [IndexedTask] {
         let rootPath = root.standardizedFileURL.path

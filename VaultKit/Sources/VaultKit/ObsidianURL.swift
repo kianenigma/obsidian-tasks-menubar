@@ -2,8 +2,8 @@ import Foundation
 
 /// Builds `obsidian://` deep links into the Obsidian app.
 ///
-/// Obsidian identifies a vault by its **folder name** (which is what we store as `VaultLink.displayName`
-/// for user-linked vaults). The core URI scheme can open a vault or a specific note, but it has **no**
+/// Obsidian identifies a vault by its **folder name** (the last path component of the
+/// vault root). The core URI scheme can open a vault or a specific note, but it has **no**
 /// parameter for jumping to a heading — that requires the third-party Advanced URI plugin. We therefore
 /// open the note and ignore the heading at the core level; callers that want heading support can opt into
 /// `advancedURI(...)`.
