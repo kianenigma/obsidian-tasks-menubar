@@ -14,6 +14,9 @@ import VaultKit
 /// | ⌘,         | Settings                                             |
 /// | Esc        | Clear the filter, then hide it, then close the panel |
 ///
+/// A global shortcut (⌃⌥⌘T by default, see `GlobalShortcut`) opens and closes the panel from
+/// any app.
+///
 /// The panel is a `MenuBarExtra` window of an accessory app; typed keys used to go to the app in
 /// front (e.g. Obsidian). Opening the panel now makes it the key window. It's a non-activating
 /// panel, so it gets the keys while the app in front stays active, and that app has the keyboard
@@ -206,6 +209,12 @@ final class PanelKeyboard: ObservableObject {
         } else {
             panelWindow?.close()
         }
+    }
+
+    /// Opens the panel, or closes it if it's open: what clicking the menu-bar icon does. Used by
+    /// the global shortcut.
+    static func togglePanel() {
+        statusItemButton?.performClick(nil)
     }
 
     /// The menu-bar icon's button (SwiftUI creates the status item; it isn't exposed).

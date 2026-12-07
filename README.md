@@ -47,6 +47,8 @@ Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from 
 
 ### Keyboard
 
+**⌃⌥⌘T** opens (and closes) the panel from any app. Change or clear it in Settings → General → Keyboard.
+
 The panel takes the keyboard as soon as it opens; there's no need to click it first.
 
 | Key | Action |
