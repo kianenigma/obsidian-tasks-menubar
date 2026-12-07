@@ -9,6 +9,10 @@ import SwiftUI
 struct ObsidianTasksMenubarApp: App {
     @StateObject private var model = MenuBarModel()
 
+    init() {
+        GlobalShortcut.install()
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuBarPanel(model: model)

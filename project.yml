@@ -23,6 +23,11 @@ settings:
 packages:
   VaultKit:
     path: VaultKit
+  # Global "show panel" shortcut and its recorder in Settings (MIT). 2.x builds with Swift 6.1
+  # (Xcode 16, as on CI); 3.x needs Swift 6.2.
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 2.4.0
 
 targets:
   # The macOS menu-bar app. Scheme/target name `obsidian-tasks-menubar`; the built bundle is
@@ -43,5 +48,6 @@ targets:
     dependencies:
       - package: VaultKit
         product: VaultKit
+      - package: KeyboardShortcuts
     scheme:
       testTargets: []

@@ -1,4 +1,5 @@
 import SwiftUI
+import KeyboardShortcuts
 import VaultKit
 
 /// The app's Settings window (⌘, or the gear in the panel). The menu-bar panel only shows tasks.
@@ -103,6 +104,14 @@ struct GeneralSettings: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            Section("Keyboard") {
+                KeyboardShortcuts.Recorder("Show or hide the panel", name: .togglePanel)
+                Text("Works from any app. Inside the panel: ↑ ↓ to move, ↩ to open, ⌘1–9 for tabs, ⌘F to filter, Esc to close.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section("Menu bar") {
