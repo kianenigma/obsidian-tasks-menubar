@@ -11,6 +11,8 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
     public let lineNumber: Int
     /// The task's original markdown line, handed verbatim to the Tasks plugin's own parser.
     public let line: String
+    /// How deeply the task's list item is nested in its note (0 = top level, 1 = a subtask, …).
+    public let nestingLevel: Int
 
     public var id: String { "\(path):\(lineNumber)" }
 
@@ -21,8 +23,16 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
         return dir.isEmpty ? "/" : dir
     }
 
-    public init(task: TaskItem, path: String, heading: String?, lineNumber: Int, line: String = "") {
+    public init(
+        task: TaskItem,
+        path: String,
+        heading: String?,
+        lineNumber: Int,
+        line: String = "",
+        nestingLevel: Int = 0
+    ) {
         self.line = line
+        self.nestingLevel = nestingLevel
         self.task = task
         self.path = path
         self.heading = heading

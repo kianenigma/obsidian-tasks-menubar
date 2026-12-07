@@ -238,10 +238,11 @@ public struct MarkdownDocument: Equatable, Sendable {
 }
 
 public extension MarkdownDocument {
-    func indexedTasks() -> [(task: TaskItem, heading: String?, lineNumber: Int, line: String)] {
+    func indexedTasks() -> [(task: TaskItem, heading: String?, lineNumber: Int, line: String, nestingLevel: Int)] {
         let fenced = fencedLineFlags()
+        let levels = listNestingLevels()
         var currentHeading: String?
-        var out: [(task: TaskItem, heading: String?, lineNumber: Int, line: String)] = []
+        var out: [(task: TaskItem, heading: String?, lineNumber: Int, line: String, nestingLevel: Int)] = []
         for (i, line) in lines.enumerated() {
             if fenced[i] { continue }
             if let h = parseHeading(line) {
@@ -249,11 +250,67 @@ public extension MarkdownDocument {
                 continue
             }
             if let item = TaskParser.parse(line: line) {
-                out.append((task: item, heading: currentHeading, lineNumber: i, line: line))
+                out.append((task: item, heading: currentHeading, lineNumber: i, line: line, nestingLevel: levels[i] ?? 0))
             }
         }
         return out
     }
+
+    /// For each line, how deeply its list item is nested (0 = top level), or nil when the line
+    /// isn't a list item. A list item is nested under the closest list item above it that is
+    /// indented less (a tab counts as 4 spaces), so a subtask under a plain bullet counts as
+    /// nested too. Blank lines and indented continuation text don't end a list; an unindented
+    /// paragraph, a heading or a code block does.
+    func listNestingLevels() -> [Int?] {
+        let fenced = fencedLineFlags()
+        var levels = [Int?](repeating: nil, count: lines.count)
+        var open: [Int] = []   // indents of the list items that enclose the current line
+        for (i, line) in lines.enumerated() {
+            if fenced[i] {
+                if Self.indentWidth(of: line) == 0 { open = [] }
+                continue
+            }
+            guard !line.allSatisfy(\.isWhitespace) else { continue }
+            let indent = Self.indentWidth(of: line)
+            if Self.isListItem(line) {
+                while let last = open.last, last >= indent { open.removeLast() }
+                levels[i] = open.count
+                open.append(indent)
+            } else if indent == 0 || parseHeading(line) != nil {
+                open = []
+            }
+        }
+        return levels
+    }
+}
+
+extension MarkdownDocument {
+    static func indentWidth(of line: String) -> Int {
+        var width = 0
+        for c in line {
+            if c == " " { width += 1 } else if c == "\t" { width += 4 } else { break }
+        }
+        return width
+    }
+
+    /// `- `, `* `, `+ `, `1. ` or `1) ` after optional indentation.
+    static func isListItem(_ line: String) -> Bool {
+        let trimmed = line.drop { $0 == " " || $0 == "\t" }
+        guard let first = trimmed.first else { return false }
+        if "-*+".contains(first) {
+            let rest = trimmed.dropFirst()
+            return rest.isEmpty || rest.first == " " || rest.first == "\t"
+        }
+        let digits = trimmed.prefix { $0.isASCII && $0.isNumber }
+        guard !digits.isEmpty, digits.count <= 9 else { return false }
+        let rest = trimmed.dropFirst(digits.count)
+        guard let marker = rest.first, marker == "." || marker == ")" else { return false }
+        let after = rest.dropFirst()
+        return after.isEmpty || after.first == " " || after.first == "\t"
+    }
+}
+
+public extension MarkdownDocument {
 
     func taskQueryBlocks() -> [(heading: String?, query: String)] {
         var out: [(heading: String?, query: String)] = []

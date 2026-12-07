@@ -329,7 +329,19 @@ final class MenuBarModel: ObservableObject {
             isScanning = false
             renderItems = result.items
             taskCount = result.count
-            status = result.items.isEmpty ? "Nothing to show for this note or heading yet." : nil
+            status = Self.emptyStatus(for: preset, items: result.items)
         }
+    }
+
+    /// What the panel says instead of a list when a tab has nothing to show.
+    private static func emptyStatus(for preset: Preset, items: [TaskListItem]) -> String? {
+        if case .headingNotFound(let heading, let file)? = items.first {
+            return "There's no heading “\(heading)” in \(file). It may have been renamed. Pick another in Settings → Tabs."
+        }
+        guard items.isEmpty else { return nil }
+        if preset.kind == .note, !preset.heading.isEmpty {
+            return "No open tasks under “\(preset.heading)” in \(preset.file)."
+        }
+        return "No open tasks in \(preset.file)."
     }
 }

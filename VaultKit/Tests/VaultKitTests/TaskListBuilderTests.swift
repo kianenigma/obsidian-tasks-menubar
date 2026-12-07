@@ -29,6 +29,45 @@ final class TaskListBuilderTests: XCTestCase {
         XCTAssertEqual(describe(result.items), ["heading:Later:2", "task:Write report"])
     }
 
+    func testAHeadingTheNoteDoesNotHaveIsReported() {
+        let result = TaskListBuilder.build(content: sample, filePath: "Notes.md", vault: VaultIndex(), onlyHeading: "Someday", engine: nil)
+
+        XCTAssertEqual(result.count, 0)
+        XCTAssertEqual(describe(result.items), ["no-heading:Notes.md#Someday"])
+    }
+
+    func testAHeadingWithNoOpenTasksIsEmptyNotMissing() {
+        let note = "# Today\n- [x] Done already\n# Later\n- [ ] Write report"
+        let result = TaskListBuilder.build(content: note, filePath: "Notes.md", vault: VaultIndex(), onlyHeading: "Today", engine: nil)
+
+        XCTAssertEqual(result.items, [])
+    }
+
+    func testLiteralTasksKeepTheirNestingLevelAndLocation() {
+        let note = """
+        # Trip
+        - [ ] Pack
+            - [ ] Clothes
+            \t- [ ] Socks
+            - [ ] Charger
+        - [ ] Book hotel
+        """
+        let result = TaskListBuilder.build(content: note, filePath: "Trip.md", vault: VaultIndex(), onlyHeading: nil, engine: nil)
+
+        XCTAssertEqual(describe(result.items), [
+            "heading:Trip:1",
+            "task:Pack",
+            "task:  Clothes",
+            "task:    Socks",
+            "task:  Charger",
+            "task:Book hotel",
+        ])
+        guard case .literalTask(let socks) = result.items[3] else { return XCTFail("not a task") }
+        XCTAssertEqual(socks.path, "Trip.md")
+        XCTAssertEqual(socks.lineNumber, 3)
+        XCTAssertEqual(socks.line, "    \t- [ ] Socks")
+    }
+
     func testQueryBlocksResolveThroughThePluginAndCountTasksOnce() throws {
         let note = """
         # Dashboard
@@ -78,10 +117,11 @@ final class TaskListBuilderTests: XCTestCase {
         items.map {
             switch $0 {
             case .heading(let text, let level): return "heading:\(text):\(level)"
-            case .literalTask(let task, _): return "task:\(task.description)"
+            case .literalTask(let task): return "task:\(String(repeating: "  ", count: task.nestingLevel))\(task.task.description)"
             case .group(let name, _): return "group:\(name)"
             case .emptyBlock: return "empty"
             case .queryError(let message): return "error:\(message)"
+            case .headingNotFound(let heading, let file): return "no-heading:\(file)#\(heading)"
             }
         }
     }

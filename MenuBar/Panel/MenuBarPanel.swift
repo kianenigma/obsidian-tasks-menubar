@@ -5,6 +5,8 @@ import VaultKit
 struct MenuBarPanel: View {
     @ObservedObject var model: MenuBarModel
     @Environment(\.openSettings) private var openSettings
+    @State private var tabStripFrame: CGRect = .zero
+    @State private var tabViewportWidth: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -36,26 +38,90 @@ struct MenuBarPanel: View {
         .padding(.vertical, 10)
     }
 
-    /// A sleek row of pill tabs (one per preset), with the task count / scan spinner pinned right.
+    /// A row of pill tabs (one per preset), with the task count / scan spinner pinned right. When
+    /// the tabs don't fit, the row scrolls: the cut-off edge fades out, a menu lists every tab,
+    /// and the selected tab is scrolled into view.
     private var tabBar: some View {
         HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(model.presets) { preset in
-                        TabPill(
-                            title: preset.name,
-                            isActive: preset.id == model.activePresetID
-                        ) {
-                            model.selectPreset(preset.id)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(model.presets) { preset in
+                            TabPill(
+                                title: preset.name,
+                                isActive: preset.id == model.activePresetID
+                            ) {
+                                model.selectPreset(preset.id)
+                            }
+                            .id(preset.id)
                         }
                     }
+                    .padding(.vertical, 2)
+                    .background(GeometryReader { geometry in
+                        let frame = geometry.frame(in: .named(Self.tabStripSpace))
+                        Color.clear
+                            .onAppear { tabStripFrame = frame }
+                            .onChange(of: frame) { _, new in tabStripFrame = new }
+                    })
                 }
-                .padding(.vertical, 2)
+                .coordinateSpace(name: Self.tabStripSpace)
+                .background(GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { tabViewportWidth = geometry.size.width }
+                        .onChange(of: geometry.size.width) { _, new in tabViewportWidth = new }
+                })
+                .mask(tabFadeMask)
+                .onAppear {
+                    // Layout isn't final during onAppear; scroll on the next pass.
+                    DispatchQueue.main.async { proxy.scrollTo(model.activePresetID, anchor: .center) }
+                }
+                .onChange(of: model.activePresetID) { _, id in
+                    withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) }
+                }
             }
+            if tabsOverflow { allTabsMenu }
             trailingStatus
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    private static let tabStripSpace = "menubar.tabstrip"
+    private static let tabFadeWidth: CGFloat = 18
+
+    private var tabsOverflow: Bool { tabStripFrame.width > tabViewportWidth + 1 }
+    private var tabsHiddenLeading: Bool { tabStripFrame.minX < -1 }
+    private var tabsHiddenTrailing: Bool { tabStripFrame.maxX > tabViewportWidth + 1 }
+
+    /// Fades whichever edge has tabs scrolled out of sight.
+    private var tabFadeMask: some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: tabsHiddenLeading ? Self.tabFadeWidth : 0)
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: tabsHiddenTrailing ? Self.tabFadeWidth : 0)
+        }
+    }
+
+    private var allTabsMenu: some View {
+        Menu {
+            ForEach(model.presets) { preset in
+                Toggle(isOn: Binding(
+                    get: { preset.id == model.activePresetID },
+                    set: { if $0 { model.selectPreset(preset.id) } }
+                )) {
+                    Text(preset.name.isEmpty ? "Untitled" : preset.name)
+                }
+            }
+        } label: {
+            Image(systemName: "chevron.down")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("All tabs")
+        .accessibilityLabel("All tabs")
     }
 
     @ViewBuilder
@@ -142,9 +208,9 @@ struct MenuBarPanel: View {
             Text(text)
                 .font(level <= 1 ? .title3.bold() : .headline)
                 .padding(.top, 4)
-        case .literalTask(let task, let path):
-            TaskRow(description: task.description, task: task, source: nil) {
-                openInObsidian(path)
+        case .literalTask(let task):
+            TaskRow(task: task, showsSource: false, indentsByNesting: true) {
+                openInObsidian(task.path)
             }
         case .group(let name, let tasks):
             VStack(alignment: .leading, spacing: 6) {
@@ -155,11 +221,16 @@ struct MenuBarPanel: View {
                         .padding(.leading, 2)
                 }
                 ForEach(tasks) { indexed in
-                    TaskRow(description: indexed.task.description, task: indexed.task, source: indexed.filename) {
+                    TaskRow(task: indexed, showsSource: true) {
                         openInObsidian(indexed.path)
                     }
                 }
             }
+        case .headingNotFound(let heading, let file):
+            // The model shows this as the panel's status; this is only a fallback.
+            Text("No heading “\(heading)” in \(file)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         case .emptyBlock:
             Text("No matching tasks")
                 .font(.caption)

@@ -61,8 +61,8 @@ for spec in args.dropFirst(2) {
         switch item {
         case .heading(let text, let level):
             if !compact || level == 2 { print(String(repeating: "#", count: level) + " " + text) }
-        case .literalTask(let task, _):
-            print("    " + describe(task))
+        case .literalTask(let task):
+            print("    " + describe(task.task))
         case .group(let name, let tasks):
             if !name.isEmpty { print("  [group] \(name)") }
             for indexed in tasks {
@@ -70,6 +70,8 @@ for spec in args.dropFirst(2) {
             }
         case .emptyBlock:
             print("  (no matching tasks)")
+        case .headingNotFound(let heading, _):
+            print("  (no heading \(heading))")
         case .queryError(let message):
             if compact {
                 // Same shape as obsidian-dump.js: whitespace collapsed, first 400 characters.
