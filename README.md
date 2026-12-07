@@ -84,7 +84,7 @@ To update, download the new release and replace the app in Applications. Or buil
 
 The app bundles the query engine from the [Tasks plugin's source](https://github.com/obsidian-tasks-group/obsidian-tasks) (MIT, currently 8.7.0) and runs it in JavaScriptCore, the JavaScript engine built into macOS. The app finds the task lines and each note's frontmatter and tags; the plugin's own code parses the tasks and does all filtering, sorting and grouping. An invalid query shows the plugin's error message, like in Obsidian. See [`TasksEngine/`](TasksEngine/README.md).
 
-**JavaScript in queries.** `filter by function`, `sort by function` and `group by function` run JavaScript written in your notes. Like the Tasks plugin (since 8.0), the app refuses them unless you turn on **Settings → Queries → Allow JavaScript in queries**. Only turn it on for vaults whose notes you trust. Without it, such a query shows the plugin's "JavaScript is disabled" error.
+**JavaScript in queries.** `filter by function`, `sort by function` and `group by function` run JavaScript written in your notes. Like the Tasks plugin (since 8.0), the app refuses them unless you turn on **Settings → General → Queries → Allow JavaScript in queries**. Only turn it on for vaults whose notes you trust. Without it, such a query shows the plugin's "JavaScript is disabled" error.
 
 ## Using it
 

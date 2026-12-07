@@ -13,8 +13,6 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             TabsSettings(model: model)
                 .tabItem { Label("Tabs", systemImage: "rectangle.stack") }
-            QueriesSettings(model: model)
-                .tabItem { Label("Queries", systemImage: "curlybraces") }
         }
         .frame(width: 620, height: 500)
     }
@@ -52,34 +50,15 @@ struct GeneralSettings: View {
                     .font(.caption)
                     .foregroundStyle(.orange)
                 }
+                if !model.vaultPath.isEmpty, !model.isWatching, !model.isScanning {
+                    Text("macOS couldn't watch this folder for changes. Use Refresh in the panel (⌘R) to pick up edits.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("Changing the vault replaces all tabs.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            }
-
-            if !model.vaultPath.isEmpty {
-                Section("Refreshing") {
-                    LabeledContent {
-                        Button("Refresh Now") { model.refresh() }
-                            .disabled(model.isScanning)
-                    } label: {
-                        if model.isWatching {
-                            Text("Updates automatically when notes change")
-                            Text("Edits made in Obsidian show up about a second after they're saved. There's no polling interval: the app is told when a file changes.")
-                        } else {
-                            Text("Not watching for changes")
-                            Text("macOS couldn't watch this folder. Use Refresh in the panel to pick up edits.")
-                        }
-                    }
-                    LabeledContent("Last updated") {
-                        if let lastRefresh = model.lastRefresh {
-                            Text(lastRefresh, format: .dateTime.hour().minute().second())
-                                .monospacedDigit()
-                        } else {
-                            Text(model.isScanning ? "Scanning…" : "Never")
-                        }
-                    }
-                }
             }
 
             Section("Startup") {
@@ -144,30 +123,18 @@ struct GeneralSettings: View {
                     Text("How the app works: notes and queries as tabs, choosing the vault, and the extras.")
                 }
             }
-        }
-        .formStyle(.grouped)
-        .onAppear { loginItem.refresh() }
-    }
-}
 
-// MARK: - Queries
-
-struct QueriesSettings: View {
-    @ObservedObject var model: MenuBarModel
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Allow JavaScript in queries", isOn: Binding(
+            Section("Queries") {
+                Toggle(isOn: Binding(
                     get: { model.allowJavaScriptQueries },
                     set: { model.setAllowJavaScriptQueries($0) }
-                ))
-                Text("Needed for \"filter by function\", \"sort by function\" and \"group by function\". These run JavaScript written in your notes, so only turn this on if you trust the vault. Same as the Tasks plugin's own setting; off by default, and switched off again when you change the vault.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                )) {
+                    Text("Allow JavaScript in queries")
+                    Text("Needed for \"filter by function\", \"sort by function\" and \"group by function\". These run JavaScript written in your notes, so only turn this on if you trust the vault. Same as the Tasks plugin's own setting; off by default, and switched off again when you change the vault.")
+                }
             }
         }
         .formStyle(.grouped)
+        .onAppear { loginItem.refresh() }
     }
 }

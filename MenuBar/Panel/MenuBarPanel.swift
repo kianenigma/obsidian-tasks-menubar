@@ -327,7 +327,7 @@ struct MenuBarPanel: View {
                         .fixedSize(horizontal: false, vertical: true)
                     // The plugin's message says JavaScript is disabled but not where this app's switch is.
                     if !model.allowJavaScriptQueries, message.contains("JavaScript is now disabled") {
-                        Text("To run it here, turn on Settings → Queries → Allow JavaScript in queries.")
+                        Text("To run it here, turn on Settings → General → Queries → Allow JavaScript in queries.")
                             .font(.caption2.weight(.medium))
                             .fixedSize(horizontal: false, vertical: true)
                     }
