@@ -162,6 +162,14 @@ struct MenuBarPanel: View {
             Text("No matching tasks")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
+        case .queryError(let message):
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "xmark.octagon").foregroundStyle(.red).font(.caption)
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .unsupported(let lines):
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)

@@ -9,6 +9,8 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
     /// Nearest ATX heading above the task, if any.
     public let heading: String?
     public let lineNumber: Int
+    /// The task's original markdown line, handed verbatim to the Tasks plugin's own parser.
+    public let line: String
 
     public var id: String { "\(path):\(lineNumber)" }
 
@@ -19,7 +21,8 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
         return dir.isEmpty ? "/" : dir
     }
 
-    public init(task: TaskItem, path: String, heading: String?, lineNumber: Int) {
+    public init(task: TaskItem, path: String, heading: String?, lineNumber: Int, line: String = "") {
+        self.line = line
         self.task = task
         self.path = path
         self.heading = heading

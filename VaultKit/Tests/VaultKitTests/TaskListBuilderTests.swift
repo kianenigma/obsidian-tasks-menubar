@@ -37,6 +37,7 @@ final class TaskListBuilderTests: XCTestCase {
             case .group(let name, _): return "group:\(name)"
             case .emptyBlock: return "empty"
             case .unsupported(let lines): return "unsupported:\(lines.joined(separator: ","))"
+            case .queryError(let message): return "error:\(message)"
             }
         }
     }

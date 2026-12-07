@@ -10,7 +10,7 @@ let package = Package(
         .library(name: "VaultKit", targets: ["VaultKit"])
     ],
     targets: [
-        .target(name: "VaultKit"),
+        .target(name: "VaultKit", resources: [.copy("Resources/tasks-engine.js")]),
         .testTarget(name: "VaultKitTests", dependencies: ["VaultKit"])
     ]
 )

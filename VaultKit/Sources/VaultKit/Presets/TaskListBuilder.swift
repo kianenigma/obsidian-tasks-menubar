@@ -8,6 +8,8 @@ public enum TaskListItem: Identifiable, Equatable {
     case group(name: String, tasks: [IndexedTask])
     case emptyBlock
     case unsupported([String])
+    /// The Tasks plugin rejected the query; shown instead of results, like Obsidian does.
+    case queryError(String)
 
     public var id: String {
         switch self {
@@ -16,6 +18,7 @@ public enum TaskListItem: Identifiable, Equatable {
         case .group(let n, let tasks): return "g:\(n):\(tasks.first?.id ?? "∅"):\(tasks.count)"
         case .emptyBlock: return "empty"
         case .unsupported(let lines): return "u:\(lines.joined(separator: "|"))"
+        case .queryError(let message): return "e:\(message)"
         }
     }
 }
@@ -27,7 +30,8 @@ public enum TaskListBuilder {
         content: String,
         filePath: String,
         allTasks: [IndexedTask],
-        onlyHeading: String?
+        onlyHeading: String?,
+        pluginEngine: TasksPluginEngine? = nil
     ) -> (items: [TaskListItem], count: Int) {
         let doc = MarkdownDocument(content: content)
         let headings = doc.headings()
@@ -60,6 +64,25 @@ public enum TaskListBuilder {
             }
 
             for block in blocks {
+                if let pluginEngine {
+                    // The Tasks plugin's own engine: exact Obsidian semantics, no "not applied" lines.
+                    do {
+                        let result = try pluginEngine.run(query: block.query, queryFilePath: filePath, allTasks: allTasks)
+                        if let error = result.error {
+                            items.append(.queryError(error))
+                        } else if result.taskCount == 0 {
+                            items.append(.emptyBlock)
+                        } else {
+                            for group in result.groups where !group.tasks.isEmpty {
+                                items.append(.group(name: group.name, tasks: group.tasks))
+                                count += group.tasks.count
+                            }
+                        }
+                    } catch {
+                        items.append(.queryError(String(describing: error)))
+                    }
+                    continue
+                }
                 let query = TasksQuery.parse(block.query)
                 let groups = query.apply(to: allTasks).filter { !$0.tasks.isEmpty }
                 if groups.isEmpty {

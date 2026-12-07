@@ -22,6 +22,13 @@ final class MenuBarModel: ObservableObject {
 
     private var allTasks: [IndexedTask] = []
 
+    /// The Tasks plugin's own query engine (JavaScriptCore). Nil if it failed to load, in which
+    /// case the built-in Swift engine is used. `MENUBAR_SWIFT_ENGINE=1` forces the Swift engine.
+    private lazy var pluginEngine: TasksPluginEngine? = {
+        guard ProcessInfo.processInfo.environment["MENUBAR_SWIFT_ENGINE"] == nil else { return nil }
+        return try? TasksPluginEngine()
+    }()
+
     /// Isolated preferences used by `just run-sample`, so dev runs never touch real config.
     static let devSuite = "io.github.kianenigma.obsidian-tasks-menubar.dev"
     /// Preferences domain of the app before it was renamed from "Obsidian Sidecar".
@@ -165,7 +172,7 @@ final class MenuBarModel: ObservableObject {
             return
         }
         let onlyHeading = preset.heading.isEmpty ? nil : preset.heading
-        let result = TaskListBuilder.build(content: content, filePath: preset.file, allTasks: allTasks, onlyHeading: onlyHeading)
+        let result = TaskListBuilder.build(content: content, filePath: preset.file, allTasks: allTasks, onlyHeading: onlyHeading, pluginEngine: pluginEngine)
         renderItems = result.items
         taskCount = result.count
         status = result.items.isEmpty ? "Nothing to show for this file/heading yet." : nil
