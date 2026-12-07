@@ -144,4 +144,17 @@ final class TaskParserTests: XCTestCase {
         f.dateFormat = "yyyy-MM-dd"
         return f.date(from: s)!
     }
+
+    func testMarkdownLineDropsIndentationAndFallsBackToTheParsedTask() {
+        let line = "\t  - [ ] Socks 📅 2026-12-08 #trip"
+        let task = TaskParser.parse(line: line)!
+        XCTAssertEqual(
+            IndexedTask(task: task, path: "Trip.md", heading: nil, lineNumber: 3, line: line).markdownLine,
+            "- [ ] Socks 📅 2026-12-08 #trip"
+        )
+        XCTAssertEqual(
+            IndexedTask(task: task, path: "Trip.md", heading: nil, lineNumber: 3).markdownLine,
+            "- [ ] Socks #trip 📅 2026-12-08"
+        )
+    }
 }

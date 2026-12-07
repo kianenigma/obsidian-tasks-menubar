@@ -9,16 +9,39 @@ import SwiftUI
 struct ObsidianTasksMenubarApp: App {
     @StateObject private var model = MenuBarModel()
 
+    init() {
+        GlobalShortcut.install()
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuBarPanel(model: model)
         } label: {
-            Image(systemName: "checklist")
+            MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView(model: model)
+        }
+    }
+}
+
+/// The menu-bar item: the checklist symbol (a template image, so it follows light and dark menu
+/// bars) and, when turned on in Settings, how many open tasks are overdue or due today.
+private struct MenuBarLabel: View {
+    @ObservedObject var model: MenuBarModel
+
+    var body: some View {
+        if model.showsDueCountInMenuBar, model.dueCount > 0 {
+            HStack(spacing: 3) {
+                Image(systemName: "checklist")
+                Text("\(model.dueCount)").monospacedDigit()
+            }
+            .accessibilityLabel("Obsidian Tasks, \(model.dueCount) overdue or due today")
+        } else {
+            Image(systemName: "checklist")
+                .accessibilityLabel("Obsidian Tasks")
         }
     }
 }

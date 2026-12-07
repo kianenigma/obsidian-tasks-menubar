@@ -1,4 +1,5 @@
 import SwiftUI
+import KeyboardShortcuts
 import VaultKit
 
 /// The app's Settings window (⌘, or the gear in the panel). The menu-bar panel only shows tasks.
@@ -102,6 +103,24 @@ struct GeneralSettings: View {
                     Text("Move the app to the Applications folder first: a login item points at this copy of the app and stops working if it moves.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Keyboard") {
+                KeyboardShortcuts.Recorder("Show or hide the panel", name: .togglePanel)
+                Text("Works from any app. Inside the panel: ↑ ↓ to move, ↩ to open, ⌘1–9 for tabs, ⌘F to filter, Esc to close.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section("Menu bar") {
+                Toggle(isOn: Binding(
+                    get: { model.showsDueCountInMenuBar },
+                    set: { model.setShowsDueCountInMenuBar($0) }
+                )) {
+                    Text("Show overdue and due-today count")
+                    Text("The number of open tasks anywhere in the vault that are due today or earlier, next to the menu-bar icon. Hidden when it's zero.")
                 }
             }
 

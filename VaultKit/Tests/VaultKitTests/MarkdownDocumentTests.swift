@@ -169,4 +169,55 @@ final class MarkdownDocumentTests: XCTestCase {
         // New task goes right under the heading; the rest of the section is untouched.
         XCTAssertTrue(doc.renderedContent().contains("## Today\n- [ ] Newest\n- [ ] First\n\n\n## Tomorrow"))
     }
+
+    // MARK: - List nesting
+
+    func testNestingLevelsFollowIndentation() {
+        let doc = MarkdownDocument(content: """
+        - [ ] Top
+          - [ ] Two spaces
+            - [ ] Four spaces
+          - [ ] Back to one
+        - [ ] Top again
+        \t- [ ] Tab
+        \t\t- [ ] Two tabs
+        """)
+        XCTAssertEqual(doc.listNestingLevels(), [0, 1, 2, 1, 0, 1, 2])
+    }
+
+    func testASubtaskUnderAPlainBulletIsNested() {
+        let doc = MarkdownDocument(content: """
+        - Groceries
+            1. [ ] Milk
+            - [ ] Bread
+        """)
+        XCTAssertEqual(doc.listNestingLevels(), [0, 1, 1])
+        XCTAssertEqual(doc.indexedTasks().map(\.nestingLevel), [1])
+    }
+
+    func testBlankLinesAndContinuationTextKeepTheList() {
+        let doc = MarkdownDocument(content: """
+        - [ ] Parent
+
+          More about the parent.
+          - [ ] Child
+        """)
+        XCTAssertEqual(doc.listNestingLevels(), [0, nil, nil, 1])
+    }
+
+    func testAParagraphOrHeadingEndsTheList() {
+        let doc = MarkdownDocument(content: """
+        - [ ] Parent
+        Some text.
+          - [ ] Not a child
+        ## Heading
+            - [ ] Also top level
+        """)
+        XCTAssertEqual(doc.listNestingLevels(), [0, nil, 0, nil, 0])
+    }
+
+    func testNonListLinesHaveNoLevel() {
+        let doc = MarkdownDocument(content: "-not a list\n- \n1.5 apples\n2) item\n+ item")
+        XCTAssertEqual(doc.listNestingLevels(), [nil, 0, nil, 0, 0])
+    }
 }
