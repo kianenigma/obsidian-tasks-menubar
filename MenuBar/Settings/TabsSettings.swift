@@ -10,7 +10,9 @@ struct TabsSettings: View {
     @State private var actionError: String?
 
     private var selectedPreset: Preset? {
-        model.presets.first { $0.id == selection } ?? model.presets.first { $0.id == model.activePresetID }
+        model.presets.first { $0.id == selection }
+            ?? model.presets.first { $0.id == model.activePresetID }
+            ?? model.presets.first
     }
 
     var body: some View {
@@ -52,6 +54,14 @@ struct TabsSettings: View {
                 }
             }
             .listStyle(.bordered(alternatesRowBackgrounds: false))
+
+            if model.tabs.contains(where: \.isDueTab) {
+                Text("The “Overdue & today” tab is automatic. Change it in General → Menu bar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            }
 
             HStack(spacing: 0) {
                 listButton("plus", help: "Add a tab") {

@@ -2,7 +2,8 @@ import Foundation
 
 /// Persistent home for the menu-bar app's tabs. Owns the ordered `[Preset]`, the active tab,
 /// and the single global vault path, all backed by `UserDefaults`. Guarantees the list is
-/// never empty and the active id always points at a real preset.
+/// never empty and the active id always points at a tab in `tabs` (a stored preset, or the
+/// automatic due tab while it's shown).
 ///
 /// Plain Foundation (not `@MainActor`, no SwiftUI) so it's unit-testable; `MenuBarModel` wraps it.
 public final class PresetStore {
@@ -16,6 +17,11 @@ public final class PresetStore {
     public private(set) var allowJavaScriptQueries: Bool
     /// Show the number of overdue and due-today tasks next to the menu-bar icon. Off by default.
     public private(set) var showsDueCountInMenuBar: Bool
+    /// With the menu-bar count on, also show the automatic tab listing the tasks it counts
+    /// (`Preset.dueTab`). On by default.
+    public private(set) var showsDueTab: Bool
+    /// Whether the due tab comes before or after the stored tabs.
+    public private(set) var dueTabPosition: DueTabPosition
     /// The welcome guide has been shown (and closed) once. It isn't shown again by itself.
     public private(set) var hasSeenOnboarding: Bool
 
@@ -28,6 +34,8 @@ public final class PresetStore {
         static let windowSize = "windowSize"
         static let allowJavaScript = "allowJavaScriptQueries"
         static let dueCount = "showsDueCountInMenuBar"
+        static let dueTab = "showsDueTab"
+        static let dueTabPosition = "dueTabPosition"
         static let onboarding = "hasSeenOnboarding"
         // Legacy single-config keys, migrated once on first launch.
         static let legacyFile = "selectedFile"
@@ -41,24 +49,32 @@ public final class PresetStore {
             .flatMap(WindowSizePreset.init(rawValue:)) ?? .compact
         self.allowJavaScriptQueries = defaults.bool(forKey: Key.allowJavaScript)
         self.showsDueCountInMenuBar = defaults.bool(forKey: Key.dueCount)
+        self.showsDueTab = defaults.object(forKey: Key.dueTab) as? Bool ?? true
+        self.dueTabPosition = defaults.string(forKey: Key.dueTabPosition)
+            .flatMap(DueTabPosition.init(rawValue:)) ?? .first
         self.hasSeenOnboarding = defaults.bool(forKey: Key.onboarding)
 
         let loaded = Self.loadPresets(from: defaults)
         self.presets = loaded
 
-        if let raw = defaults.string(forKey: Key.active),
-           let id = UUID(uuidString: raw),
-           loaded.contains(where: { $0.id == id }) {
-            self.activePresetID = id
-        } else {
-            self.activePresetID = loaded[0].id
-        }
+        self.activePresetID = defaults.string(forKey: Key.active).flatMap(UUID.init(uuidString:)) ?? loaded[0].id
+        keepActiveTabVisible()
 
         persist()
     }
 
+    /// The tabs the panel shows, in order: the stored presets, plus the automatic due tab when
+    /// the menu-bar count and the tab are both on.
+    public var tabs: [Preset] {
+        guard showsDueCountInMenuBar, showsDueTab else { return presets }
+        switch dueTabPosition {
+        case .first: return [Preset.dueTab] + presets
+        case .last: return presets + [Preset.dueTab]
+        }
+    }
+
     public var activePreset: Preset {
-        presets.first { $0.id == activePresetID } ?? presets[0]
+        tabs.first { $0.id == activePresetID } ?? presets[0]
     }
 
     // MARK: - Mutations
@@ -116,7 +132,7 @@ public final class PresetStore {
         if presets.isEmpty {
             presets = Preset.starterTabs()
         }
-        if !presets.contains(where: { $0.id == activePresetID }) {
+        if !tabs.contains(where: { $0.id == activePresetID }) {
             // Focus the survivor nearest the removed slot.
             activePresetID = presets[min(i, presets.count - 1)].id
         }
@@ -135,6 +151,18 @@ public final class PresetStore {
 
     public func setShowsDueCountInMenuBar(_ shows: Bool) {
         showsDueCountInMenuBar = shows
+        keepActiveTabVisible()
+        persist()
+    }
+
+    public func setShowsDueTab(_ shows: Bool) {
+        showsDueTab = shows
+        keepActiveTabVisible()
+        persist()
+    }
+
+    public func setDueTabPosition(_ position: DueTabPosition) {
+        dueTabPosition = position
         persist()
     }
 
@@ -144,7 +172,7 @@ public final class PresetStore {
     }
 
     public func setActive(_ id: UUID) {
-        guard presets.contains(where: { $0.id == id }) else { return }
+        guard tabs.contains(where: { $0.id == id }) else { return }
         activePresetID = id
         persist()
     }
@@ -162,7 +190,7 @@ public final class PresetStore {
     // MARK: - Migration
 
     /// Every key `PresetStore` persists. Used to carry settings across a bundle-ID change.
-    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.allowJavaScript, Key.dueCount, Key.onboarding, Key.legacyFile, Key.legacyHeading]
+    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.allowJavaScript, Key.dueCount, Key.dueTab, Key.dueTabPosition, Key.onboarding, Key.legacyFile, Key.legacyHeading]
 
     /// One-time copy of settings from an older preferences domain (e.g. a previous bundle ID) into
     /// `target`. Only runs when `target` has never been used, so it can't clobber newer settings.
@@ -206,6 +234,13 @@ public final class PresetStore {
         persist()
     }
 
+    /// When the active tab is no longer shown (the due tab was hidden), focus the first tab.
+    private func keepActiveTabVisible() {
+        if !tabs.contains(where: { $0.id == activePresetID }) {
+            activePresetID = tabs[0].id
+        }
+    }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(PresetDocument(presets: presets)) {
             defaults.set(data, forKey: Key.presets)
@@ -215,6 +250,8 @@ public final class PresetStore {
         defaults.set(windowSize.rawValue, forKey: Key.windowSize)
         defaults.set(allowJavaScriptQueries, forKey: Key.allowJavaScript)
         defaults.set(showsDueCountInMenuBar, forKey: Key.dueCount)
+        defaults.set(showsDueTab, forKey: Key.dueTab)
+        defaults.set(dueTabPosition.rawValue, forKey: Key.dueTabPosition)
         defaults.set(hasSeenOnboarding, forKey: Key.onboarding)
     }
 

@@ -107,6 +107,31 @@ public enum TaskListBuilder {
         return (items, shown.count)
     }
 
+    /// Rows for the automatic due tab (`Preset.dueTab`): exactly the tasks the menu-bar count
+    /// counts, grouped into "Overdue" and "Due today", oldest due date first. Worked out in Swift
+    /// from the same rule as the count (not by the Tasks engine), so the two always agree.
+    public static func buildDueTab(
+        vault: VaultIndex,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> (items: [TaskListItem], count: Int) {
+        let tasks = vault.overdueOrDueTodayTasks(now: now, calendar: calendar).sorted { a, b in
+            let (dueA, dueB) = (a.task.dueDate ?? .distantPast, b.task.dueDate ?? .distantPast)
+            if dueA != dueB { return dueA < dueB }
+            if a.path != b.path { return a.path.localizedStandardCompare(b.path) == .orderedAscending }
+            return a.lineNumber < b.lineNumber
+        }
+        let isToday = { (task: IndexedTask) in
+            task.task.dueDate.map { RelativeDate.daysFromToday(to: $0, now: now, calendar: calendar) == 0 } ?? false
+        }
+        let overdue = tasks.filter { !isToday($0) }
+        let today = tasks.filter(isToday)
+        var items: [TaskListItem] = []
+        if !overdue.isEmpty { items.append(.group(name: "Overdue", tasks: overdue)) }
+        if !today.isEmpty { items.append(.group(name: "Due today", tasks: today)) }
+        return (items, tasks.count)
+    }
+
     /// The note a query tab's query pretends to live in. Placeholders such as
     /// `{{query.file.path}}` and `this file` resolve against it; it isn't in any vault, so
     /// `path includes {{query.file.path}}` matches nothing rather than some real note.

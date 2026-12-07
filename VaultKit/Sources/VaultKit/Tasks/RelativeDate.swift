@@ -81,10 +81,14 @@ public extension VaultIndex {
     /// Open tasks (not done, not cancelled) anywhere in the vault that are due today or earlier:
     /// the number shown next to the menu-bar icon.
     func overdueOrDueTodayCount(now: Date = Date(), calendar: Calendar = .current) -> Int {
-        tasks.reduce(0) { count, indexed in
-            guard indexed.task.isActionable, let due = indexed.task.dueDate,
-                  RelativeDate.daysFromToday(to: due, now: now, calendar: calendar) <= 0 else { return count }
-            return count + 1
+        overdueOrDueTodayTasks(now: now, calendar: calendar).count
+    }
+
+    /// The tasks behind `overdueOrDueTodayCount`, in vault order.
+    func overdueOrDueTodayTasks(now: Date = Date(), calendar: Calendar = .current) -> [IndexedTask] {
+        tasks.filter { indexed in
+            guard indexed.task.isActionable, let due = indexed.task.dueDate else { return false }
+            return RelativeDate.daysFromToday(to: due, now: now, calendar: calendar) <= 0
         }
     }
 }
