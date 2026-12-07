@@ -51,6 +51,20 @@ on in parallel.
    ⌘R to refresh, ⌘, for Settings.
 8. **Right-click menu on a task.** Open in Obsidian, copy task text.
 9. **App icon** (must not use Obsidian's logo).
+10. **UI issues found in the E2E run (2026-12-07):**
+    - When a description is long, the file-name column is squeezed to "2…d". Truncate the
+      description first and give the file name a minimum width.
+    - Tabs that don't fit are cut off ("Bad…") with no hint that the bar scrolls, and the selected
+      tab isn't scrolled into view.
+    - A tab whose heading doesn't exist says "Nothing to show for this file/heading yet." It should
+      say the heading wasn't found.
+    - Nested subtasks are shown flat, with no indent.
+    - Scheduled ⏳ and start 🛫 dates aren't shown on rows (only due).
+    - Task rows have no accessibility labels (VoiceOver reads only "button").
+    - The count next to the tabs adds up every block, so a task in two blocks counts twice, and a
+      block with "Not applied" lines counts all the tasks it couldn't filter.
+    - Decide what a block with "Not applied" lines should show. Today it lists the tasks with
+      those lines ignored, which can be far more than Obsidian shows (19 vs 0 in the test vault).
 
 ## Phase 3 — release
 
