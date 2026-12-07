@@ -143,6 +143,20 @@ final class MenuBarModel: ObservableObject {
         return match.map { ObsidianURL.open(vault: $0.vault, file: $0.path) }
     }
 
+    /// Opens a note (vault-relative `path`) in Obsidian, or explains why it can't.
+    func openInObsidian(_ path: String) {
+        if let url = obsidianURL(forFile: path) {
+            NSWorkspace.shared.open(url)
+        } else {
+            NotInObsidianAlert.show(vaultPath: vaultPath, note: path)
+        }
+    }
+
+    func showInFinder(_ path: String) {
+        let note = URL(fileURLWithPath: vaultPath).appendingPathComponent(path)
+        NSWorkspace.shared.activateFileViewerSelecting([note])
+    }
+
     // MARK: - Vault scanning
 
     /// Full rescan of the vault (launch, vault change, the Refresh button).

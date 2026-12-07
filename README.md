@@ -45,6 +45,20 @@ Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from 
 3. Use **+** under the tab list for more views. Click a tab in the panel to switch to it.
 4. Under **General**, turn on **Launch at login** to start the app with your Mac. Move the app to Applications first: the login item points at the copy you turn it on from. You can also change it in System Settings → General → Login Items.
 
+### Keyboard
+
+The panel takes the keyboard as soon as it opens; there's no need to click it first.
+
+| Key | Action |
+|---|---|
+| ↑ / ↓ | Move through the tasks |
+| ↩ | Open the highlighted task in Obsidian |
+| ⌘1 – ⌘9 | Switch to tab 1–9 |
+| ⌘F | Filter the tasks on screen by text (description, tags, note name) |
+| ⌘R | Refresh |
+| ⌘, | Settings |
+| Esc | Clear the filter, then hide it, then close the panel |
+
 While the Settings window is open the app shows a Dock icon, so the window can come to the front; it goes away when you close Settings.
 
 If your vault is in iCloud Drive, macOS may ask once whether the app can read it. Allow it.

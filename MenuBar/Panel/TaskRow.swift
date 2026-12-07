@@ -9,10 +9,12 @@ struct TaskRow: View {
     var indentsByNesting = false
     /// "Today" for relative dates.
     let now: Date
+    /// The highlighted row: moved by ↑ / ↓ and by the mouse, opened by ↩.
+    var isHighlighted = false
+    /// The mouse entered the row.
+    var onHover: () -> Void = {}
     let onOpen: () -> Void
     let onShowInFinder: () -> Void
-
-    @State private var hovering = false
 
     private var item: TaskItem { task.task }
 
@@ -39,17 +41,17 @@ struct TaskRow: View {
             .padding(.horizontal, 6)
             .padding(.leading, indentsByNesting ? CGFloat(task.nestingLevel) * 18 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(hovering ? Color.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(background, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .onHover { if $0 { onHover() } }
         .contextMenu { contextMenu }
         .help("Open \(task.filename) in Obsidian")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint("Opens in Obsidian")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isHighlighted ? [.isButton, .isSelected] : .isButton)
     }
 
     /// Right-click menu. Read-only, like the rest of the app: nothing here writes to the vault.
@@ -80,6 +82,10 @@ struct TaskRow: View {
             TrailingLabel(text: item.tags.map { "#\($0)" }.joined(separator: " "), textStyle: .caption1, truncation: .tail)
                 .foregroundStyle(.purple)
         }
+    }
+
+    private var background: Color {
+        isHighlighted ? Color.accentColor.opacity(0.2) : Color.clear
     }
 
     private var symbolName: String {

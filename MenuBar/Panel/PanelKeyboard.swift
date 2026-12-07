@@ -1,0 +1,209 @@
+import AppKit
+import SwiftUI
+import VaultKit
+
+/// Keyboard control of the task panel, and its quick filter.
+///
+/// | Key        | Action                                               |
+/// |------------|------------------------------------------------------|
+/// | ↑ / ↓      | Move the highlight through task rows                 |
+/// | ↩          | Open the highlighted task in Obsidian                |
+/// | ⌘1 – ⌘9    | Switch to tab 1–9                                    |
+/// | ⌘F         | Show the filter field                                |
+/// | ⌘R         | Refresh                                              |
+/// | ⌘,         | Settings                                             |
+/// | Esc        | Clear the filter, then hide it, then close the panel |
+///
+/// The panel is a `MenuBarExtra` window of an accessory app, which doesn't become active when the
+/// panel opens: typed keys kept going to the app in front (e.g. Obsidian). So opening the panel
+/// activates the app and makes the panel the key window, and a local key monitor handles the
+/// shortcuts while it's open. A local monitor needs no Accessibility permission.
+@MainActor
+final class PanelKeyboard: ObservableObject {
+    /// Index into `rows` of the highlighted task, if any.
+    @Published var highlighted: Int?
+    @Published var filterText = "" {
+        didSet {
+            // Typing a filter highlights the first match, so ↩ opens it (like Spotlight).
+            if filterText != oldValue { highlighted = filterText.isEmpty ? nil : 0 }
+        }
+    }
+    @Published private(set) var showsFilter = false
+    /// Bumped when the filter field should take focus (⌘F).
+    @Published private(set) var focusFilterRequest = 0
+    /// Bumped when the highlight moved by keyboard, so the list scrolls it into view. (Moving
+    /// it with the mouse doesn't scroll: the row is already under the pointer.)
+    @Published private(set) var scrollRequest = 0
+
+    var openSettings: () -> Void = {}
+
+    private let model: MenuBarModel
+    private var monitor: Any?
+
+    init(model: MenuBarModel) {
+        self.model = model
+    }
+
+    /// The rows on screen: the tab's list narrowed by the filter.
+    var items: [TaskListItem] { TaskListFilter.apply(filterText, to: model.renderItems) }
+
+    // MARK: - Panel lifecycle
+
+    func panelOpened() {
+        if monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = event.window, Self.isPanel(window) else { return event }
+                return MainActor.assumeIsolated { self.handle(event) } ? nil : event
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        // The window may not be on screen yet when the panel's view appears.
+        DispatchQueue.main.async {
+            Self.panelWindow?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func panelClosed() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        // Every open starts fresh.
+        filterText = ""
+        showsFilter = false
+        highlighted = nil
+    }
+
+    func tabChanged() {
+        highlighted = filterText.isEmpty ? nil : 0
+    }
+
+    func hover(_ row: Int) {
+        if highlighted != row { highlighted = row }
+    }
+
+    // MARK: - Keys
+
+    /// Handles a key press in the panel. Returns false for keys it leaves alone (typing in the
+    /// filter field, ⌘C, …).
+    private func handle(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+
+        if modifiers == .command {
+            if let digit = Int(key), (1...9).contains(digit) {
+                selectTab(digit - 1)
+                return true
+            }
+            switch key {
+            case "f":
+                showsFilter = true
+                focusFilterRequest += 1
+                return true
+            case "r":
+                model.refresh()
+                return true
+            case ",":
+                openSettings()
+                return true
+            default:
+                return false
+            }
+        }
+        guard modifiers.subtracting(.shift).isEmpty else { return false }
+
+        switch event.keyCode {
+        case Key.down:
+            move(by: 1)
+            return true
+        case Key.up:
+            move(by: -1)
+            return true
+        case Key.return, Key.enter:
+            return openHighlighted()
+        case Key.escape:
+            escape()
+            return true
+        default:
+            return false
+        }
+    }
+
+    private enum Key {
+        static let `return`: UInt16 = 36
+        static let enter: UInt16 = 76
+        static let escape: UInt16 = 53
+        static let down: UInt16 = 125
+        static let up: UInt16 = 126
+    }
+
+    private func move(by step: Int) {
+        let count = items.taskRows.count
+        guard count > 0 else {
+            highlighted = nil
+            return
+        }
+        if let current = highlighted, current < count {
+            highlighted = min(max(current + step, 0), count - 1)
+        } else {
+            highlighted = step > 0 ? 0 : count - 1
+        }
+        scrollRequest += 1
+    }
+
+    private func openHighlighted() -> Bool {
+        let rows = items.taskRows
+        guard let index = highlighted, rows.indices.contains(index) else { return false }
+        model.openInObsidian(rows[index].path)
+        return true
+    }
+
+    private func selectTab(_ index: Int) {
+        guard model.presets.indices.contains(index) else { return }
+        model.selectPreset(model.presets[index].id)
+    }
+
+    private func escape() {
+        if !filterText.isEmpty {
+            filterText = ""
+        } else if showsFilter {
+            showsFilter = false
+        } else {
+            Self.closePanel()
+        }
+    }
+
+    // MARK: - The panel window
+
+    static func isPanel(_ window: NSWindow) -> Bool {
+        window.className.contains("MenuBarExtraWindow")
+    }
+
+    static var panelWindow: NSWindow? {
+        NSApp.windows.first { isPanel($0) && $0.isVisible }
+    }
+
+    /// Closes the panel the way clicking the menu-bar icon does. Closing the window directly
+    /// leaves SwiftUI thinking the panel is still open, so the next click on the icon would do
+    /// nothing.
+    static func closePanel() {
+        if let button = statusItemButton {
+            button.performClick(nil)
+        } else {
+            panelWindow?.close()
+        }
+    }
+
+    /// The menu-bar icon's button (SwiftUI creates the status item; it isn't exposed).
+    private static var statusItemButton: NSStatusBarButton? {
+        func find(in view: NSView) -> NSStatusBarButton? {
+            if let button = view as? NSStatusBarButton { return button }
+            for subview in view.subviews {
+                if let button = find(in: subview) { return button }
+            }
+            return nil
+        }
+        for window in NSApp.windows where window.className.contains("NSStatusBarWindow") {
+            if let view = window.contentView, let button = find(in: view) { return button }
+        }
+        return nil
+    }
+}

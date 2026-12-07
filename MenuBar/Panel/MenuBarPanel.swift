@@ -4,9 +4,16 @@ import VaultKit
 
 struct MenuBarPanel: View {
     @ObservedObject var model: MenuBarModel
+    @StateObject private var keyboard: PanelKeyboard
     @Environment(\.openSettings) private var openSettings
     @State private var tabStripFrame: CGRect = .zero
     @State private var tabViewportWidth: CGFloat = 0
+    @FocusState private var filterFocused: Bool
+
+    init(model: MenuBarModel) {
+        self.model = model
+        _keyboard = StateObject(wrappedValue: PanelKeyboard(model: model))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -15,14 +22,29 @@ struct MenuBarPanel: View {
             } else {
                 tabBar
             }
+            if keyboard.showsFilter, !model.vaultPath.isEmpty {
+                filterField
+            }
             Divider()
             content
             Divider()
             footer
         }
         .frame(width: model.windowSize.width, height: model.windowSize.height)
-        .onAppear { model.panelVisibilityChanged(isOpen: true) }
-        .onDisappear { model.panelVisibilityChanged(isOpen: false) }
+        .onAppear {
+            model.panelVisibilityChanged(isOpen: true)
+            keyboard.openSettings = { SettingsWindow.open(openSettings) }
+            keyboard.panelOpened()
+        }
+        .onDisappear {
+            model.panelVisibilityChanged(isOpen: false)
+            keyboard.panelClosed()
+        }
+        .onChange(of: model.activePresetID) { keyboard.tabChanged() }
+        .onChange(of: keyboard.focusFilterRequest) {
+            // The field appears in the same update; focus it on the next pass.
+            DispatchQueue.main.async { filterFocused = true }
+        }
         .animation(.easeInOut(duration: 0.15), value: model.windowSize)
     }
 
@@ -139,17 +161,27 @@ struct MenuBarPanel: View {
         }
     }
 
-    private func openInObsidian(_ path: String) {
-        if let url = model.obsidianURL(forFile: path) {
-            NSWorkspace.shared.open(url)
-        } else {
-            NotInObsidianAlert.show(vaultPath: model.vaultPath, note: path)
+    /// ⌘F: narrows the rows on screen by text. Esc clears it, then hides it.
+    private var filterField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal.decrease.circle")
+                .foregroundStyle(.secondary)
+            TextField("Filter tasks", text: $keyboard.filterText)
+                .textFieldStyle(.plain)
+                .focused($filterFocused)
+            if !keyboard.filterText.isEmpty {
+                Button {
+                    keyboard.filterText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Clear filter (Esc)")
+            }
         }
-    }
-
-    private func showInFinder(_ path: String) {
-        let note = URL(fileURLWithPath: model.vaultPath).appendingPathComponent(path)
-        NSWorkspace.shared.activateFileViewerSelecting([note])
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(Color.primary.opacity(0.04))
     }
 
     // MARK: - Content
@@ -186,13 +218,30 @@ struct MenuBarPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
         } else {
+            taskList
+        }
+    }
+
+    /// The tab's rows, narrowed by the filter. ↑ / ↓ scroll the highlighted row into view.
+    @ViewBuilder
+    private var taskList: some View {
+        let items = keyboard.items
+        let firstRows = Self.firstRowIndices(of: items)
+        if items.taskRows.isEmpty, !keyboard.filterText.isEmpty {
+            Text("No tasks match “\(keyboard.filterText)”")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
+        } else {
             // ScrollViewReader + a top anchor so every open and every tab switch starts at the top.
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
+                    // Not lazy: ↑ / ↓ scroll to rows inside groups, which a lazy stack may not have built yet.
+                    VStack(alignment: .leading, spacing: 10) {
                         Color.clear.frame(height: 0).id(Self.topAnchor)
-                        ForEach(Array(model.renderItems.enumerated()), id: \.offset) { _, item in
-                            row(for: item)
+                        ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                            row(for: item, firstRow: firstRows[index])
                         }
                     }
                     .padding(14)
@@ -200,14 +249,29 @@ struct MenuBarPanel: View {
                 }
                 .onAppear { proxy.scrollTo(Self.topAnchor, anchor: .top) }
                 .onChange(of: model.activePresetID) { proxy.scrollTo(Self.topAnchor, anchor: .top) }
+                .onChange(of: keyboard.scrollRequest) {
+                    guard let row = keyboard.highlighted else { return }
+                    withAnimation(.easeOut(duration: 0.1)) { proxy.scrollTo(Self.rowID(row)) }
+                }
             }
         }
     }
 
+    /// For each item, the index (in `taskRows`) of its first task row.
+    private static func firstRowIndices(of items: [TaskListItem]) -> [Int] {
+        var next = 0
+        return items.map { item in
+            defer { next += [item].taskRows.count }
+            return next
+        }
+    }
+
+    private static func rowID(_ row: Int) -> String { "menubar.row.\(row)" }
+
     private static let topAnchor = "menubar.tasklist.top"
 
     @ViewBuilder
-    private func row(for item: TaskListItem) -> some View {
+    private func row(for item: TaskListItem, firstRow: Int) -> some View {
         switch item {
         case .heading(let text, let level):
             Text(text)
@@ -216,9 +280,12 @@ struct MenuBarPanel: View {
         case .literalTask(let task):
             TaskRow(
                 task: task, showsSource: false, indentsByNesting: true, now: model.now,
-                onOpen: { openInObsidian(task.path) },
-                onShowInFinder: { showInFinder(task.path) }
+                isHighlighted: keyboard.highlighted == firstRow,
+                onHover: { keyboard.hover(firstRow) },
+                onOpen: { model.openInObsidian(task.path) },
+                onShowInFinder: { model.showInFinder(task.path) }
             )
+            .id(Self.rowID(firstRow))
         case .group(let name, let tasks):
             VStack(alignment: .leading, spacing: 6) {
                 if !name.isEmpty {
@@ -227,12 +294,15 @@ struct MenuBarPanel: View {
                         .foregroundStyle(.secondary)
                         .padding(.leading, 2)
                 }
-                ForEach(tasks) { indexed in
+                ForEach(Array(tasks.enumerated()), id: \.offset) { offset, indexed in
                     TaskRow(
                         task: indexed, showsSource: true, now: model.now,
-                        onOpen: { openInObsidian(indexed.path) },
-                        onShowInFinder: { showInFinder(indexed.path) }
+                        isHighlighted: keyboard.highlighted == firstRow + offset,
+                        onHover: { keyboard.hover(firstRow + offset) },
+                        onOpen: { model.openInObsidian(indexed.path) },
+                        onShowInFinder: { model.showInFinder(indexed.path) }
                     )
+                    .id(Self.rowID(firstRow + offset))
                 }
             }
         case .headingNotFound(let heading, let file):
@@ -266,13 +336,14 @@ struct MenuBarPanel: View {
     private var footer: some View {
         HStack {
             Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .help("Refresh (⌘R)")
             Spacer()
             Button {
                 SettingsWindow.open(openSettings)
             } label: {
                 Label("Settings", systemImage: "gearshape")
             }
-            .keyboardShortcut(",", modifiers: .command)
+            .help("Settings (⌘,)")
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
         }
