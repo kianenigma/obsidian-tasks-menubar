@@ -24,6 +24,22 @@ public struct VaultIndex: Equatable, Sendable {
     }
 }
 
+extension VaultIndex {
+    /// Records a note's path, frontmatter and inline tags (not its tasks).
+    mutating func add(_ note: VaultScanner.ParsedNote) {
+        files.append(note.path)
+        if !note.frontmatter.isEmpty { frontmatter[note.path] = note.frontmatter }
+        if !note.inlineTags.isEmpty { inlineTags[note.path] = note.inlineTags }
+    }
+
+    /// Forgets a note: its path, frontmatter and inline tags (not its tasks).
+    mutating func remove(_ path: String) {
+        files.removeAll { $0 == path }
+        frontmatter[path] = nil
+        inlineTags[path] = nil
+    }
+}
+
 /// Walks a vault folder and indexes every `.md` file. Hidden folders (like `.obsidian`) are
 /// skipped. Runs off the main actor in the menu-bar app; cost is linear in the vault's size.
 public enum VaultScanner {
@@ -31,26 +47,110 @@ public enum VaultScanner {
         let rootPath = root.standardizedFileURL.path
         var index = VaultIndex()
         for url in markdownURLs(root: root) {
-            guard let content = try? String(contentsOf: url, encoding: .utf8) else { continue }
             let relative = relativePath(of: url, rootPath: rootPath)
-            index.files.append(relative)
-            let frontmatter = Frontmatter.parse(content)
-            if !frontmatter.isEmpty { index.frontmatter[relative] = frontmatter }
-            let document = MarkdownDocument(content: content)
-            let tags = document.inlineTags()
-            if !tags.isEmpty { index.inlineTags[relative] = tags }
-            for entry in document.indexedTasks() {
-                index.tasks.append(IndexedTask(
-                    task: entry.task,
-                    path: relative,
-                    heading: entry.heading,
-                    lineNumber: entry.lineNumber,
-                    line: entry.line
-                ))
-            }
+            guard let note = parseNote(at: url, relative: relative) else { continue }
+            index.add(note)
+            index.tasks.append(contentsOf: note.tasks)
         }
         index.files.sort()
         return index
+    }
+
+    /// Updates `index` for notes that changed on disk, re-reading only those notes instead of the
+    /// whole vault. Each path is vault-relative and may be:
+    /// - a note that was added or edited (re-parsed),
+    /// - a note that was deleted or renamed away (dropped; a rename reports both old and new path),
+    /// - a folder that appeared or disappeared (every note under it is re-read or dropped).
+    /// Hidden paths (`.obsidian`, `.trash`, `.git`, …) and non-markdown files are ignored, as in
+    /// `index(root:)`. A changed note keeps its tasks' place in `index.tasks`; new notes go last.
+    public static func apply(changes paths: Set<String>, to index: VaultIndex, root: URL) -> VaultIndex {
+        let rootPath = root.standardizedFileURL.path
+        let fileManager = FileManager.default
+        var reparse = Set<String>()
+        var gone = Set<String>()
+
+        for path in paths {
+            let relative = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard !relative.isEmpty, !isHidden(relative) else { continue }
+            let url = root.appendingPathComponent(relative)
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) {
+                if isDirectory.boolValue {
+                    let present = Set(markdownURLs(root: url).map { relativePath(of: $0, rootPath: rootPath) })
+                    reparse.formUnion(present)
+                    gone.formUnion(index.files.filter { $0.hasPrefix(relative + "/") && !present.contains($0) })
+                } else if isMarkdown(relative) {
+                    reparse.insert(relative)
+                }
+            } else {
+                if isMarkdown(relative) { gone.insert(relative) }
+                gone.formUnion(index.files.filter { $0.hasPrefix(relative + "/") })
+            }
+        }
+        guard !reparse.isEmpty || !gone.isEmpty else { return index }
+
+        var parsed: [String: ParsedNote] = [:]
+        for relative in reparse {
+            if let note = parseNote(at: root.appendingPathComponent(relative), relative: relative) {
+                parsed[relative] = note
+            } else {
+                gone.insert(relative)   // unreadable right now (e.g. mid-write): drop until it changes again
+            }
+        }
+
+        var result = index
+        let touched = gone.union(parsed.keys)
+        for path in touched { result.remove(path) }
+        for note in parsed.values { result.add(note) }
+        result.files.sort()
+
+        // Swap each re-parsed note's tasks in where its old tasks were, keeping the rest in order.
+        var tasks: [IndexedTask] = []
+        tasks.reserveCapacity(index.tasks.count)
+        var placed = Set<String>()
+        for task in index.tasks {
+            guard touched.contains(task.path) else {
+                tasks.append(task)
+                continue
+            }
+            if let note = parsed[task.path], placed.insert(task.path).inserted {
+                tasks.append(contentsOf: note.tasks)
+            }
+        }
+        for path in parsed.keys.sorted() where !placed.contains(path) {
+            tasks.append(contentsOf: parsed[path]!.tasks)
+        }
+        result.tasks = tasks
+        return result
+    }
+
+    /// True for paths `index(root:)` never reads: any component starting with `.`.
+    public static func isHidden(_ relativePath: String) -> Bool {
+        relativePath.split(separator: "/").contains { $0.hasPrefix(".") }
+    }
+
+    static func isMarkdown(_ path: String) -> Bool {
+        (path as NSString).pathExtension.lowercased() == "md"
+    }
+
+    struct ParsedNote {
+        let path: String
+        let frontmatter: [String: FrontmatterValue]
+        let inlineTags: [String]
+        let tasks: [IndexedTask]
+    }
+
+    private static func parseNote(at url: URL, relative: String) -> ParsedNote? {
+        guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let document = MarkdownDocument(content: content)
+        return ParsedNote(
+            path: relative,
+            frontmatter: Frontmatter.parse(content),
+            inlineTags: document.inlineTags(),
+            tasks: document.indexedTasks().map {
+                IndexedTask(task: $0.task, path: relative, heading: $0.heading, lineNumber: $0.lineNumber, line: $0.line)
+            }
+        )
     }
 
     /// Every task in the vault (convenience over `index(root:)`).

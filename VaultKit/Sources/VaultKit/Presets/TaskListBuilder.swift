@@ -72,23 +72,53 @@ public enum TaskListBuilder {
                     items.append(.queryError("The Tasks query engine failed to load: \(engineError ?? "unknown error")"))
                     continue
                 }
-                do {
-                    let result = try engine.run(query: block.query, queryFilePath: filePath, vault: vault)
-                    if let error = result.error {
-                        items.append(.queryError(error))
-                    } else if result.taskCount == 0 {
-                        items.append(.emptyBlock)
-                    } else {
-                        for group in result.groups where !group.tasks.isEmpty {
-                            items.append(.group(name: group.name, tasks: group.tasks))
-                            group.tasks.forEach { shown.insert($0.id) }
-                        }
-                    }
-                } catch {
-                    items.append(.queryError(String(describing: error)))
-                }
+                items += rows(query: block.query, queryFilePath: filePath, vault: vault, engine: engine, shown: &shown)
             }
         }
         return (items, shown.count)
+    }
+
+    /// Rows for a query tab: one Tasks query run against the whole vault, as if it were a
+    /// ```` ```tasks ```` block in a note at `queryFilePath`.
+    public static func build(
+        query: String,
+        queryFilePath: String = queryTabFilePath,
+        vault: VaultIndex,
+        engine: TasksPluginEngine?,
+        engineError: String? = nil
+    ) -> (items: [TaskListItem], count: Int) {
+        guard let engine else {
+            return ([.queryError("The Tasks query engine failed to load: \(engineError ?? "unknown error")")], 0)
+        }
+        var shown = Set<String>()
+        let items = rows(query: query, queryFilePath: queryFilePath, vault: vault, engine: engine, shown: &shown)
+        return (items, shown.count)
+    }
+
+    /// The note a query tab's query pretends to live in. Placeholders such as
+    /// `{{query.file.path}}` and `this file` resolve against it; it isn't in any vault, so
+    /// `path includes {{query.file.path}}` matches nothing rather than some real note.
+    public static let queryTabFilePath = "Obsidian Tasks Menubar query.md"
+
+    private static func rows(
+        query: String,
+        queryFilePath: String,
+        vault: VaultIndex,
+        engine: TasksPluginEngine,
+        shown: inout Set<String>
+    ) -> [TaskListItem] {
+        do {
+            let result = try engine.run(query: query, queryFilePath: queryFilePath, vault: vault)
+            if let error = result.error { return [.queryError(error)] }
+            if result.taskCount == 0 { return [.emptyBlock] }
+            var items: [TaskListItem] = []
+            for group in result.groups where !group.tasks.isEmpty {
+                items.append(.group(name: group.name, tasks: group.tasks))
+                group.tasks.forEach { shown.insert($0.id) }
+            }
+            return items
+        } catch {
+            return [.queryError(String(describing: error))]
+        }
     }
 }
