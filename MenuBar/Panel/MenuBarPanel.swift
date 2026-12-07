@@ -338,6 +338,18 @@ struct MenuBarPanel: View {
             Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .help("Refresh (⌘R)")
             Spacer()
+            if !model.vaultPath.isEmpty {
+                Button { keyboard.toggleFilter() } label: {
+                    Label(
+                        "Filter",
+                        systemImage: keyboard.showsFilter
+                            ? "line.3.horizontal.decrease.circle.fill"
+                            : "line.3.horizontal.decrease.circle"
+                    )
+                }
+                .help(keyboard.showsFilter ? "Hide the filter (Esc)" : "Filter the tasks by text (⌘F)")
+                Spacer()
+            }
             Button {
                 SettingsWindow.open(openSettings)
             } label: {

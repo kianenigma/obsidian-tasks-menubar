@@ -77,6 +77,22 @@ final class PanelKeyboard: ObservableObject {
         highlighted = filterText.isEmpty ? nil : 0
     }
 
+    /// ⌘F, or the Filter button: shows the filter field and puts the cursor in it.
+    func showFilter() {
+        showsFilter = true
+        focusFilterRequest += 1
+    }
+
+    /// The Filter button: shows the field, or hides and clears it.
+    func toggleFilter() {
+        if showsFilter {
+            filterText = ""
+            showsFilter = false
+        } else {
+            showFilter()
+        }
+    }
+
     func hover(_ row: Int) {
         if highlighted != row { highlighted = row }
     }
@@ -96,8 +112,7 @@ final class PanelKeyboard: ObservableObject {
             }
             switch key {
             case "f":
-                showsFilter = true
-                focusFilterRequest += 1
+                showFilter()
                 return true
             case "r":
                 model.refresh()

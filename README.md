@@ -54,7 +54,7 @@ The panel takes the keyboard as soon as it opens; there's no need to click it fi
 | ↑ / ↓ | Move through the tasks |
 | ↩ | Open the highlighted task in Obsidian |
 | ⌘1 – ⌘9 | Switch to tab 1–9 |
-| ⌘F | Filter the tasks on screen by text (description, tags, note name) |
+| ⌘F | Filter the tasks on screen by text (description, tags, note name); also the **Filter** button at the bottom |
 | ⌘R | Refresh |
 | ⌘, | Settings |
 | Esc | Clear the filter, then hide it, then close the panel |
