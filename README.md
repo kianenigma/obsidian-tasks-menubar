@@ -64,6 +64,16 @@ just test         # run the VaultKit test suite
 just package      # build a Release .app and zip it into dist/
 ```
 
+### Checking results against the real Tasks plugin
+
+`TestVault/` is a small vault with dated tasks, a `Dashboard.md`, and a `Compare.md` with about 20 queries. With Obsidian running, that vault open, the Tasks plugin enabled and the Obsidian CLI switched on (Settings → General → Command line interface), run:
+
+```sh
+just compare ~/path/to/TestVault Compare.md
+```
+
+It runs every query through both the real plugin and VaultKit and prints `IDENTICAL` or a diff.
+
 The `.xcodeproj` is generated from `project.yml` and isn't committed; `just build` regenerates it.
 
 ## Project layout
@@ -74,6 +84,8 @@ MenuBar/       The SwiftUI menu-bar app: panel, task rows, tabs, settings
 VaultKit/      Swift package with the real logic: markdown + task parsing, vault scanning,
                the Tasks query engine, tabs storage. Fully unit-tested, no UI.
 SampleVault/   A small vault with edge cases, used by `just run-sample` and for manual testing
+TestVault/     Fixture vault for comparing results against the real Tasks plugin
+Tools/compare/ The comparison tool (`just compare`)
 docs/          Design notes and research
 ```
 

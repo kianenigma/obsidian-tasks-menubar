@@ -46,3 +46,7 @@ package: gen
     rm -f "dist/obsidian-tasks-menubar.zip"
     ditto -c -k --keepParent "{{release_app}}" "dist/obsidian-tasks-menubar.zip"
     @echo "dist/obsidian-tasks-menubar.zip"
+
+# Diff VaultKit against the real Tasks plugin in a running Obsidian (see Tools/compare/compare.sh)
+compare vault note:
+    Tools/compare/compare.sh "{{vault}}" "{{note}}"

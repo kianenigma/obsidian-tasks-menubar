@@ -18,6 +18,11 @@ on in parallel.
 - Rename to Obsidian Tasks Menubar; new bundle ID with a one-time migration of old settings.
 - Split the panel UI into separate files (`MenuBar/Panel`, `MenuBar/Settings`, `MenuBar/Support`).
 - README, MIT license, CI (VaultKit tests + app build on every push/PR).
+- Test vault + `just compare` tool. Fixed 5 differences from the real Tasks plugin that it found:
+  cancelled tasks matched `not done`; `starts` dropped tasks with no start date; and the labels of
+  `group by` priority / status / folder / filename / path / date groups.
+- Known difference: Tasks 8.x disables JavaScript queries (`… by function`) unless the user turns
+  them on; this app still runs the few `… by function` forms it understands.
 
 ## Phase 1 — core
 
@@ -30,9 +35,13 @@ on in parallel.
    note. Ship ready-made *Today*, *Overdue* and *Next 7 days* tabs so a new user sees something
    useful without building a dashboard note first.
 4. **Wider query support.** `AND` / `OR` / `NOT` boolean filters; relative dates (`in 7 days`,
-   `this week`, `next month`, …); `done` date filters; `happens`. VaultKit-only.
-5. **Compare against the real Tasks plugin.** In CI, run the official (MIT) Tasks query engine in
-   Node over `SampleVault` and check that VaultKit returns the same tasks for a set of queries.
+   `this week`, `next month`, …); `done` date filters; `happens`. Also the plugin's **default
+   sort (urgency)**: queries without `sort by` currently list tasks in a different order than
+   Obsidian. VaultKit-only.
+5. **Compare against the real Tasks plugin in CI.** A local version exists: `just compare` diffs
+   VaultKit against the plugin running inside Obsidian (via the Obsidian CLI), using `TestVault/`.
+   On 2026-12-07 (Tasks 8.7.0) all 20 queries in `TestVault/Compare.md` matched. CI can't run
+   Obsidian, so this item is to run the plugin's (MIT) query engine in Node instead.
 
 ## Phase 2 — polish
 
