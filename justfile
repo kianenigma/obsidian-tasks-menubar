@@ -5,7 +5,6 @@ project := "obsidian-tasks-menubar.xcodeproj"
 scheme := "obsidian-tasks-menubar"
 derived := "build/DerivedData"
 app := derived + "/Build/Products/Debug/Obsidian Tasks Menubar.app"
-release_app := derived + "/Build/Products/Release/Obsidian Tasks Menubar.app"
 
 # List available recipes
 default:
@@ -39,13 +38,10 @@ reset-sample:
 test:
     cd VaultKit && swift test
 
-# Build a Release .app and zip it into dist/ (ad-hoc signed, not notarized)
-package: gen
-    xcodebuild -project {{project}} -scheme {{scheme}} -configuration Release -destination 'platform=macOS' -derivedDataPath {{derived}} build
-    mkdir -p dist
-    rm -f "dist/obsidian-tasks-menubar.zip"
-    ditto -c -k --keepParent "{{release_app}}" "dist/obsidian-tasks-menubar.zip"
-    @echo "dist/obsidian-tasks-menubar.zip"
+# Build a universal Release .app into dist/ as a zip and a DMG (ad-hoc signed, not notarized).
+# `just package 0.2.0` sets the version (build number: commit count); see Tools/package.sh.
+package version="" build="":
+    Tools/package.sh {{version}} {{build}}
 
 # Diff VaultKit against the real Tasks plugin in a running Obsidian (see Tools/compare/compare.sh)
 compare vault note:

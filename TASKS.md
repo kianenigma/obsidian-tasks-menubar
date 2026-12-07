@@ -74,8 +74,9 @@ on in parallel.
 
 ## Phase 3 — release
 
-10. **Release workflow.** On a `v*` tag, GitHub Actions builds the Release app, zips it (and/or a
-    DMG) and attaches it to a GitHub Release. README install steps cover the Gatekeeper prompt.
+10. ✅ **Release workflow.** On a `v*` tag, GitHub Actions builds the Release app (universal),
+    zips it and makes a DMG, and attaches both to a GitHub Release with generated notes. The
+    version comes from the tag. README install steps cover the Gatekeeper prompt.
 11. **Update check.** On launch, check GitHub Releases for a newer version and offer a link.
     (No Sparkle for v1.)
 12. **Homebrew tap** (own tap; the official cask repo won't take apps that fail Gatekeeper).
