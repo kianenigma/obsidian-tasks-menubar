@@ -32,3 +32,11 @@ dist/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# TestVault is opened in Obsidian: keep its per-machine state and the Tasks plugin's code out
+# of git (`just test-vault` downloads the plugin).
+TestVault/.obsidian/workspace*.json
+TestVault/.obsidian/plugins/*/main.js
+TestVault/.obsidian/plugins/*/styles.css
+# Temporary notes obsidian-dump.js creates while recording snapshots.
+TestVault/_e2e/

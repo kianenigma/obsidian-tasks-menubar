@@ -3,8 +3,8 @@
 # showed for them, recorded in TestVault/.expected/.
 #
 #   snapshots.sh check            Diff VaultKit against the snapshots (CI runs this; no Obsidian).
-#   snapshots.sh record <vault>   Re-record the snapshots from Obsidian. <vault> must be open in
-#                                 Obsidian and hold the same notes as TestVault/ (it can be a copy).
+#   snapshots.sh record           Re-record the snapshots from Obsidian, which must have TestVault/
+#                                 open as a vault (see `just test-vault`).
 #
 # Both sides run with "today" pinned to $TODAY, so the relative-date queries give the same
 # results whatever day it is. TestVault's dates are written around that day.
@@ -33,15 +33,9 @@ case "${1:-}" in
     exit "$failed"
     ;;
   record)
-    vault="$(cd "${2:?usage: snapshots.sh record <vault-open-in-obsidian>}" && pwd)"
-    if ! diff -rq -x .obsidian -x .expected -x _e2e "$test_vault" "$vault" >/dev/null; then
-      echo "$vault differs from TestVault/. Copy TestVault's notes into it first:" >&2
-      diff -rq -x .obsidian -x .expected -x _e2e "$test_vault" "$vault" >&2 || true
-      exit 1
-    fi
     mkdir -p "$expected"
     for note in "${notes[@]}"; do
-      plugin_dump "$vault" "$note" "$TODAY" > "$expected/$note.txt"
+      plugin_dump "$test_vault" "$note" "$TODAY" > "$expected/$note.txt"
       echo "recorded $note ($(grep -c '^    \[' "$expected/$note.txt") tasks)"
     done
     echo "Snapshots in TestVault/.expected/ were recorded with JavaScript queries enabled in Tasks' settings; check that it was on."

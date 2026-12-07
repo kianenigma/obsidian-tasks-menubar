@@ -55,9 +55,20 @@ compare vault note:
 check-snapshots:
     Tools/compare/snapshots.sh check
 
-# Re-record TestVault/.expected from the real Tasks plugin; `vault` must be open in Obsidian and hold TestVault's notes
-snapshot vault:
-    Tools/compare/snapshots.sh record "{{vault}}"
+# Re-record TestVault/.expected from the real Tasks plugin (needs TestVault open in Obsidian; see README)
+snapshot:
+    Tools/compare/snapshots.sh record
+
+# Install the Tasks plugin into TestVault/ at the version the bundled engine is built from, so Obsidian can open it
+test-vault:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' TasksEngine/upstream/manifest.json)
+    dir=TestVault/.obsidian/plugins/obsidian-tasks-plugin
+    for file in main.js styles.css manifest.json; do
+        curl -fsSL -o "$dir/$file" "https://github.com/obsidian-tasks-group/obsidian-tasks/releases/download/$version/$file"
+    done
+    echo "Tasks $version installed in $dir. In Obsidian: Open folder as vault → $(pwd)/TestVault"
 
 # Rebuild the bundled Tasks plugin query engine (needs Node; source is the TasksEngine/upstream submodule)
 engine:
