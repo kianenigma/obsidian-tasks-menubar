@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Obsidian Tasks Menubar app icon: a minimal checklist on a charcoal tile, in the colours of
+       Obsidian's default dark theme (background #1E1E1E, accent #8A5CF5-ish purple). It uses
+       Obsidian's palette but not its logo (the gem). macOS icon grid: 824×824 tile, 100px margin.
+       Rendered to MenuBar/Assets.xcassets/AppIcon.appiconset by `just icon`. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F2F33"/>
+      <stop offset="1" stop-color="#1A1A1C"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9B7FF7"/>
+      <stop offset="1" stop-color="#7452E8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Tile: shadow, body, and a hairline edge so it holds up on dark backgrounds -->
+  <rect x="100" y="110" width="824" height="824" rx="185" fill="#000000" fill-opacity="0.22"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+  <rect x="103" y="103" width="818" height="818" rx="182" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="6"/>
+
+  <!-- Done: a filled accent box with a tick, and a muted line -->
+  <rect x="250" y="332" width="136" height="136" rx="36" fill="url(#accent)"/>
+  <path d="M283 402 L310 430 L355 373" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="440" y="382" width="334" height="36" rx="18" fill="#FFFFFF" fill-opacity="0.28"/>
+
+  <!-- To do: an outlined box and a bright line -->
+  <rect x="261" y="567" width="114" height="114" rx="28" fill="none" stroke="#DCDDDE" stroke-width="22"/>
+  <rect x="440" y="606" width="274" height="36" rx="18" fill="#DCDDDE"/>
+</svg>
