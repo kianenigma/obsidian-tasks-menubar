@@ -18,20 +18,20 @@ enum OnboardingWindow {
         }
 
         let view = OnboardingView(model: model) { openPanel in
-            window?.close()
+            Self.window?.close()
             // Show where the tasks live now, once the window is gone.
             if openPanel { DispatchQueue.main.async { PanelKeyboard.togglePanel() } }
         }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "Welcome to Obsidian Tasks Menubar"
-        window.styleMask = [.titled, .closable, .fullSizeContentView]
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        window.center()
+        let newWindow = NSWindow(contentViewController: NSHostingController(rootView: view))
+        newWindow.title = "Welcome to Obsidian Tasks Menubar"
+        newWindow.styleMask = [.titled, .closable, .fullSizeContentView]
+        newWindow.titlebarAppearsTransparent = true
+        newWindow.titleVisibility = .hidden
+        newWindow.isMovableByWindowBackground = true
+        newWindow.isReleasedWhenClosed = false
+        newWindow.center()
         closeObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification, object: window, queue: .main
+            forName: NSWindow.willCloseNotification, object: newWindow, queue: .main
         ) { _ in
             MainActor.assumeIsolated {
                 if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
@@ -41,7 +41,7 @@ enum OnboardingWindow {
                 DockIcon.release("onboarding")
             }
         }
-        Self.window = window
-        window.makeKeyAndOrderFront(nil)
+        Self.window = newWindow
+        newWindow.makeKeyAndOrderFront(nil)
     }
 }
