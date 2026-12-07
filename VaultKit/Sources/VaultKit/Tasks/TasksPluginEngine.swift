@@ -80,6 +80,30 @@ public final class TasksPluginEngine {
         }
     }
 
+    /// Freezes the engine's clock at `date`, so `today`, `next week` and other relative dates in
+    /// queries resolve the same on every run (used for snapshot tests). `nil` restores the real
+    /// clock. Only `new Date()` and `Date.now()` are pinned; dates built from values are unaffected.
+    public func pinClock(to date: Date?) throws {
+        let millis = date.map { String(Int64(($0.timeIntervalSince1970 * 1000).rounded())) } ?? "null"
+        context.evaluateScript("""
+            (function (fixed) {
+                var Real = globalThis.__realDate || Date;
+                globalThis.__realDate = Real;
+                if (fixed === null) { globalThis.Date = Real; return; }
+                function PinnedDate() {
+                    if (!(this instanceof PinnedDate)) return new Real(fixed).toString();
+                    return arguments.length === 0 ? new Real(fixed) : new Real(...arguments);
+                }
+                PinnedDate.prototype = Real.prototype;
+                PinnedDate.now = function () { return fixed; };
+                PinnedDate.UTC = Real.UTC;
+                PinnedDate.parse = Real.parse;
+                globalThis.Date = PinnedDate;
+            })(\(millis));
+            """)
+        try check()
+    }
+
     /// Runs one query block against the whole vault.
     /// - Parameters:
     ///   - query: the text inside the ```` ```tasks ```` block.

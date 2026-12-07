@@ -1,0 +1,38 @@
+## Overdue or highest priority
+    [ ] Stale overdue task
+    [ ] Order tulip bulbs
+    [ ] Call the plumber about the leak
+    [ ] Review designs with the team
+## Due next week
+    [ ] Migrate blog posts
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+## Regex
+    [ ] Review designs with the team
+    [ ] Call the plumber about the leak
+    [ ] Weekly sync
+## Not a home task, by urgency
+    [/] Draft the quarterly report
+    [ ] Review designs with the team
+    [ ] Follow up with Alex about the contract
+    [ ] Stale overdue task
+## Happens this month, grouped by happens date
+  [group] 2026-12-05 Saturday
+    [ ] Call the plumber about the leak
+  [group] 2026-12-07 Monday
+    [ ] Review designs with the team
+    [ ] Water the plants
+    [ ] Buy a birthday present for Sam
+  [group] 2026-12-08 Tuesday
+    [ ] Follow up with Alex about the contract
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+  [group] 2026-12-09 Wednesday
+    [/] Draft the quarterly report
+  [group] 2026-12-10 Thursday
+    [ ] Migrate blog posts
+  [group] 2026-12-11 Friday
+    [ ] Ship the new header
+  [group] 2026-12-20 Sunday
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+## Typo, so the query is invalid
+  [error] Tasks query: do not understand query Problem line: "dew before tomorrow"

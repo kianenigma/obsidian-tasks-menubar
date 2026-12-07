@@ -54,6 +54,21 @@ final class TasksPluginEngineTests: XCTestCase {
         XCTAssertEqual(result.groups.map(\.name), ["/", "Projects/"])
     }
 
+    func testPinnedClockDrivesRelativeDates() throws {
+        let engine = try TasksPluginEngine()
+        var noon = DateComponents()
+        (noon.year, noon.month, noon.day, noon.hour) = (2026, 1, 5, 12)
+        try engine.pinClock(to: Calendar.current.date(from: noon))
+        let today = try engine.run(query: "due today", queryFilePath: "Dashboard.md", allTasks: tasks)
+        XCTAssertEqual(today.groups.flatMap(\.tasks).map(\.lineNumber), [1])
+        let before = try engine.run(query: "due before today", queryFilePath: "Dashboard.md", allTasks: tasks)
+        XCTAssertTrue(before.groups.flatMap(\.tasks).isEmpty)
+
+        try engine.pinClock(to: nil)
+        let real = try engine.run(query: "due before today", queryFilePath: "Dashboard.md", allTasks: tasks)
+        XCTAssertEqual(real.groups.flatMap(\.tasks).map(\.lineNumber), [1])
+    }
+
     func testExplainText() throws {
         let result = try Self.engine.run(query: "due next week", queryFilePath: "Dashboard.md", allTasks: tasks)
         XCTAssertTrue(result.explanation.contains("due date is between"), result.explanation)

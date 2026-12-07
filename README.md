@@ -67,7 +67,25 @@ Building the app does **not** need Node: the bundled engine (`VaultKit/Sources/V
 just compare ~/path/to/TestVault Compare.md
 ```
 
-It runs every query through both the real plugin and VaultKit and prints `IDENTICAL` or a diff. Prefix it with `ENABLE_JS=1` if JavaScript queries are enabled in Obsidian's Tasks settings.
+It runs every query through both the real plugin and VaultKit and prints `IDENTICAL` or a diff. Prefix it with `ENABLE_JS=1` if JavaScript queries are enabled in Obsidian's Tasks settings, and with `TODAY=YYYY-MM-DD` to pin "today" on both sides.
+
+CI can't run Obsidian, so the plugin's output for `Compare.md`, `Dashboard.md` and `Advanced.md` is recorded in `TestVault/.expected/`, and CI fails when VaultKit's output stops matching it. Run the same check locally with:
+
+```sh
+just check-snapshots
+```
+
+Both sides run with "today" pinned to 2026-12-07 (`TODAY` in `Tools/compare/snapshots.sh`), the day `TestVault`'s dates are written around, so the relative-date queries give the same results on any day.
+
+#### Updating the snapshots after a Tasks release
+
+1. Update the plugin in Obsidian, then the submodule to the same tag and rebuild the engine:
+   `cd TasksEngine/upstream && git fetch --tags && git checkout <tag> && cd ../.. && just engine`
+2. Open a vault holding `TestVault`'s notes in Obsidian (a copy is fine; `.obsidian/` is ignored) with the Tasks plugin enabled, **JavaScript in Tasks queries switched on**, and the Obsidian CLI enabled.
+3. Run `just snapshot ~/path/to/that/vault`. It refuses to run if the vault's notes differ from `TestVault/`.
+4. Check `git diff TestVault/.expected`: changes there are the plugin's new behaviour. Run `just check-snapshots`, and commit the snapshots with the engine bundle.
+
+Add a query to the snapshots by adding a `## Title` + ```` ```tasks ```` block to one of the three notes and re-recording.
 
 The `.xcodeproj` is generated from `project.yml` and isn't committed; `just build` regenerates it.
 
@@ -81,7 +99,7 @@ VaultKit/      Swift package with the real logic: markdown + task parsing, vault
 TasksEngine/   Builds the Tasks plugin's query engine (git submodule) into one JS file
 SampleVault/   A small vault with edge cases, used by `just run-sample` and for manual testing
 TestVault/     Fixture vault for comparing results against the real Tasks plugin
-Tools/compare/ The comparison tool (`just compare`)
+Tools/compare/ The comparison tools (`just compare`, `just snapshot`, `just check-snapshots`)
 docs/          Design notes and research
 ```
 
