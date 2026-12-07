@@ -31,6 +31,12 @@ public enum ObsidianURL {
         return comps.url!
     }
 
+    /// Opens a note in a vault from Obsidian's own list, naming it by id so the link can't land in
+    /// another vault with the same name. `file` is the note's path inside that vault.
+    public static func open(vault: ObsidianVault, file: String) -> URL {
+        open(vaultName: vault.id, file: file)
+    }
+
     /// `obsidian://adv-uri?vault=<name>&filepath=<path>&heading=<heading>` — requires the Advanced URI
     /// community plugin, but is the only way to land on a specific heading.
     public static func advancedURI(vaultName: String, file: String, heading: String?) -> URL {

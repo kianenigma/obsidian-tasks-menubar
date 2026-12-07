@@ -24,6 +24,9 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var lastRefresh: Date?
     /// True while the vault folder is watched for changes.
     @Published private(set) var isWatching = false
+    /// False when the vault folder isn't inside any vault Obsidian knows, so clicking a task can't
+    /// open it there. Nil until checked.
+    @Published private(set) var isKnownToObsidian: Bool?
 
     private var vaultIndex = VaultIndex()
     /// Runs the Tasks plugin's query engine off the main thread.
@@ -85,8 +88,15 @@ final class MenuBarModel: ObservableObject {
     var activePreset: Preset { store.activePreset }
     var vaultName: String { (vaultPath as NSString).lastPathComponent }
 
-    func obsidianURL(forFile path: String) -> URL {
-        ObsidianURL.open(vaultName: vaultName, file: path)
+    /// The `obsidian://` link that opens a note (vault-relative `path`) in Obsidian, or nil when
+    /// Obsidian has no vault containing it. The vault is looked up in Obsidian's own list rather
+    /// than guessed from the folder's name, which fails when the chosen folder is a subfolder of a
+    /// vault or a folder Obsidian never opened.
+    func obsidianURL(forFile path: String) -> URL? {
+        let note = URL(fileURLWithPath: vaultPath).appendingPathComponent(path)
+        let match = ObsidianVaults.locate(note, in: ObsidianVaults.load())
+        isKnownToObsidian = match != nil
+        return match.map { ObsidianURL.open(vault: $0.vault, file: $0.path) }
     }
 
     // MARK: - Vault scanning
@@ -124,6 +134,7 @@ final class MenuBarModel: ObservableObject {
         isScanning = true
         let root = URL(fileURLWithPath: vaultPath)
         validation = VaultValidator.validate(folder: root)
+        isKnownToObsidian = ObsidianVaults.locate(root, in: ObsidianVaults.load()) != nil
         // Watch first, so a note saved during the scan still gets reported afterwards.
         startWatching(root)
         let index = await Task.detached(priority: .userInitiated) {
