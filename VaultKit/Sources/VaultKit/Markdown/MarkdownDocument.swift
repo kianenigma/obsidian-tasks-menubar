@@ -123,6 +123,41 @@ public struct MarkdownDocument: Equatable, Sendable {
     /// closing fence delimiter lines themselves. Supports ```` ``` ```` and `~~~` fences (optionally
     /// indented up to 3 spaces, with an info string like `tasks`/`dataview`/`base` after the fence).
     /// A closing fence must use the same character and be at least as long as the opener.
+    /// Every inline `#tag` in the note body, in order, like Obsidian's metadata cache records them:
+    /// skips frontmatter, fenced code, inline code and headings' leading `#`s; a tag needs a
+    /// non-digit character (`#123` is not a tag).
+    func inlineTags() -> [String] {
+        let fenced = fencedLineFlags()
+        let bodyStart = frontmatterEndIndex()
+        var tags: [String] = []
+        for (i, line) in lines.enumerated() where i >= bodyStart && !fenced[i] {
+            // Drop inline code spans so `#not-a-tag` inside backticks is ignored.
+            let text = line.replacingOccurrences(of: "`[^`]*`", with: " ", options: .regularExpression)
+            var previous: Character = " "
+            var index = text.startIndex
+            while index < text.endIndex {
+                let c = text[index]
+                if c == "#", previous.isWhitespace {
+                    var end = text.index(after: index)
+                    while end < text.endIndex, TaskParser.isTagChar(text[end]) { end = text.index(after: end) }
+                    let name = text[text.index(after: index)..<end]
+                    if !name.isEmpty, name.contains(where: { !$0.isNumber }) {
+                        tags.append("#" + name)
+                        previous = text[text.index(before: end)]
+                        index = end
+                        continue
+                    }
+                }
+                previous = c
+                index = text.index(after: index)
+            }
+        }
+        return tags
+    }
+
+    /// Index of the first line after a leading frontmatter block, else 0.
+    func frontmatterEndIndex() -> Int { topContentIndex() }
+
     func fencedLineFlags() -> [Bool] {
         var flags = [Bool](repeating: false, count: lines.count)
         var openChar: Character? = nil

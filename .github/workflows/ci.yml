@@ -33,3 +33,25 @@ jobs:
           xcodebuild -project obsidian-tasks-menubar.xcodeproj -scheme obsidian-tasks-menubar
           -configuration Debug -destination 'platform=macOS'
           -derivedDataPath build/DerivedData build
+
+  engine-bundle:
+    # The Tasks query engine bundle is committed so app builds don't need Node. Make sure it
+    # matches what the submodule + TasksEngine/ sources produce.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: TasksEngine/package-lock.json
+
+      - name: Rebuild the engine bundle
+        working-directory: TasksEngine
+        run: npm ci && npm run build
+
+      - name: Committed bundle is up to date
+        run: git diff --exit-code -- VaultKit/Sources/VaultKit/Resources/tasks-engine.js

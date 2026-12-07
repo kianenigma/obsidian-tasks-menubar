@@ -61,6 +61,21 @@ struct SettingsPane: View {
                         }
                     }
 
+                    group("Queries") {
+                        Toggle(isOn: Binding(
+                            get: { model.allowJavaScriptQueries },
+                            set: { model.setAllowJavaScriptQueries($0) }
+                        )) {
+                            Text("Allow JavaScript in queries").font(.callout)
+                        }
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        Text("Needed for \"filter by function\", \"sort by function\" and \"group by function\". These run JavaScript written in your notes, so only turn this on if you trust the vault. Same as the Tasks plugin's own setting; off by default.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     group("Window size") {
                         Picker("Window size", selection: Binding(
                             get: { model.windowSize },

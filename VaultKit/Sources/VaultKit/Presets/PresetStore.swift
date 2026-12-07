@@ -11,6 +11,9 @@ public final class PresetStore {
     public private(set) var vaultPath: String
     /// App-wide display size — a chrome preference, not vault config, so it survives vault changes.
     public private(set) var windowSize: WindowSizePreset
+    /// Let query blocks run `filter/sort/group by function` (JavaScript written in notes). Off by
+    /// default, like the Tasks plugin. A per-machine setting: not exported with tabs.
+    public private(set) var allowJavaScriptQueries: Bool
 
     private let defaults: UserDefaults
 
@@ -19,6 +22,7 @@ public final class PresetStore {
         static let active = "activePresetID"
         static let vault = "vaultPath"
         static let windowSize = "windowSize"
+        static let allowJavaScript = "allowJavaScriptQueries"
         // Legacy single-config keys, migrated once on first launch.
         static let legacyFile = "selectedFile"
         static let legacyHeading = "selectedHeading"
@@ -29,6 +33,7 @@ public final class PresetStore {
         self.vaultPath = defaults.string(forKey: Key.vault) ?? ""
         self.windowSize = defaults.string(forKey: Key.windowSize)
             .flatMap(WindowSizePreset.init(rawValue:)) ?? .compact
+        self.allowJavaScriptQueries = defaults.bool(forKey: Key.allowJavaScript)
 
         let loaded = Self.loadPresets(from: defaults)
         self.presets = loaded
@@ -100,6 +105,11 @@ public final class PresetStore {
         persist()
     }
 
+    public func setAllowJavaScriptQueries(_ allowed: Bool) {
+        allowJavaScriptQueries = allowed
+        persist()
+    }
+
     public func setActive(_ id: UUID) {
         guard presets.contains(where: { $0.id == id }) else { return }
         activePresetID = id
@@ -107,8 +117,10 @@ public final class PresetStore {
     }
 
     /// Selecting a new vault wipes all tabs and settings, leaving one fresh default preset.
+    /// JavaScript in queries is switched off again: it's a trust decision about that vault's notes.
     public func setVault(_ path: String) {
         vaultPath = path
+        allowJavaScriptQueries = false
         presets = [Self.seedPreset()]
         activePresetID = presets[0].id
         persist()
@@ -117,7 +129,7 @@ public final class PresetStore {
     // MARK: - Migration
 
     /// Every key `PresetStore` persists. Used to carry settings across a bundle-ID change.
-    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.legacyFile, Key.legacyHeading]
+    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.allowJavaScript, Key.legacyFile, Key.legacyHeading]
 
     /// One-time copy of settings from an older preferences domain (e.g. a previous bundle ID) into
     /// `target`. Only runs when `target` has never been used, so it can't clobber newer settings.
@@ -168,6 +180,7 @@ public final class PresetStore {
         defaults.set(activePresetID.uuidString, forKey: Key.active)
         defaults.set(vaultPath, forKey: Key.vault)
         defaults.set(windowSize.rawValue, forKey: Key.windowSize)
+        defaults.set(allowJavaScriptQueries, forKey: Key.allowJavaScript)
     }
 
     private static func loadPresets(from defaults: UserDefaults) -> [Preset] {

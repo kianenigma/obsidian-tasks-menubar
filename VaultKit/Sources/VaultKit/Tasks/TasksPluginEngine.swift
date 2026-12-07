@@ -7,7 +7,8 @@ import JavaScriptCore
 /// Swift still finds the task lines and query blocks; the plugin parses those lines and does all
 /// filtering, sorting and grouping, so results match Obsidian.
 ///
-/// Not thread-safe: use one instance per thread (the app uses it from the main actor).
+/// Not thread-safe: use it from one thread at a time. The app goes through `TasksQueryRunner`,
+/// an actor that keeps this work off the main thread.
 public final class TasksPluginEngine {
     public struct Group: Equatable, Sendable {
         /// Display name: the group headings joined with " › " (empty when the query has no `group by`).
@@ -42,8 +43,8 @@ public final class TasksPluginEngine {
 
     private let context: JSContext
     private var lastException: String?
-    /// Tasks last parsed by the engine; reloaded only when the vault's tasks change.
-    private var loadedTasks: [IndexedTask]?
+    /// The vault last handed to the engine; reloaded only when it changes.
+    private var loadedVault: VaultIndex?
     private var byLocation: [String: IndexedTask] = [:]
 
     public init() throws {
@@ -79,30 +80,21 @@ public final class TasksPluginEngine {
         }
     }
 
-    /// Runs one query block against every task in the vault.
+    /// Runs one query block against the whole vault.
     /// - Parameters:
     ///   - query: the text inside the ```` ```tasks ```` block.
     ///   - queryFilePath: vault-relative path of the note containing the block.
-    ///   - allTasks: every task in the vault, with their original lines.
-    public func run(query: String, queryFilePath: String, allTasks: [IndexedTask]) throws -> Result {
-        if allTasks != loadedTasks {
-            try load(allTasks)
+    ///   - vault: every task (with its original line) and every note's frontmatter.
+    public func run(query: String, queryFilePath: String, vault: VaultIndex) throws -> Result {
+        if vault != loadedVault {
+            try load(vault)
         }
-        let input: [String: Any] = [
-            "query": query,
-            "queryFilePath": queryFilePath,
-            "enableJavaScript": enableJavaScript,
-        ]
-        let inputJSON = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
-
-        let runQuery = context.objectForKeyedSubscript("TasksEngine")?.objectForKeyedSubscript("runQuery")
-        let stringify = context.objectForKeyedSubscript("JSON")?.objectForKeyedSubscript("stringify")
-        let parse = context.objectForKeyedSubscript("JSON")?.objectForKeyedSubscript("parse")
-        guard let runQuery, let stringify, let parse else { throw EngineError.javaScript("TasksEngine.runQuery not found") }
-
-        let output = runQuery.call(withArguments: [parse.call(withArguments: [inputJSON]) as Any])
+        let input = QueryInput(query: query, queryFilePath: queryFilePath, enableJavaScript: enableJavaScript)
+        let output = try call("runQuery", with: input)
         try check()
-        guard let outputJSON = stringify.call(withArguments: [output as Any])?.toString() else {
+        guard let outputJSON = context.objectForKeyedSubscript("JSON")?
+            .objectForKeyedSubscript("stringify")?
+            .call(withArguments: [output as Any])?.toString() else {
             throw EngineError.javaScript("runQuery returned nothing")
         }
         try check()
@@ -114,32 +106,71 @@ public final class TasksPluginEngine {
                 tasks: group.tasks.compactMap { byLocation["\($0.path)#\($0.lineNumber)"] }
             )
         }
-        return Result(groups: groups, error: decoded.error, explanation: decoded.explanation)
+        return Result(groups: groups, error: decoded.error.map { "Tasks query: \($0)" }, explanation: decoded.explanation)
+    }
+
+    /// Convenience for callers that only have tasks (no frontmatter).
+    public func run(query: String, queryFilePath: String, allTasks: [IndexedTask]) throws -> Result {
+        try run(query: query, queryFilePath: queryFilePath, vault: VaultIndex(tasks: allTasks))
     }
 
     // MARK: - Internals
 
-    /// Hands every task line to the engine once; it parses them with the plugin's own parser.
-    private func load(_ allTasks: [IndexedTask]) throws {
-        let input: [String: Any] = [
-            "tasks": allTasks.map { task -> [String: Any] in
-                [
-                    "path": task.path,
-                    "lineNumber": task.lineNumber,
-                    "line": task.line.isEmpty ? TaskRenderer.render(task.task) : task.line,
-                    "heading": task.heading ?? NSNull(),
-                ]
-            },
-        ]
-        let json = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
-        guard let loadTasks = context.objectForKeyedSubscript("TasksEngine")?.objectForKeyedSubscript("loadTasks"),
-              let parse = context.objectForKeyedSubscript("JSON")?.objectForKeyedSubscript("parse") else {
-            throw EngineError.javaScript("TasksEngine.loadTasks not found")
+    private struct QueryInput: Encodable {
+        let query: String
+        let queryFilePath: String
+        let enableJavaScript: Bool
+    }
+
+    private struct LoadInput: Encodable {
+        struct TaskLine: Encodable {
+            let path: String
+            let lineNumber: Int
+            let line: String
+            let heading: String?
         }
-        loadTasks.call(withArguments: [parse.call(withArguments: [json]) as Any])
+        struct File: Encodable {
+            let path: String
+            let frontmatter: [String: FrontmatterValue]?
+            let tags: [String]
+        }
+        let tasks: [TaskLine]
+        let files: [File]
+    }
+
+    /// Hands every task line (and note frontmatter) to the engine once; the plugin parses them
+    /// with its own parser and keeps them until the vault changes.
+    private func load(_ vault: VaultIndex) throws {
+        let input = LoadInput(
+            tasks: vault.tasks.map {
+                LoadInput.TaskLine(
+                    path: $0.path,
+                    lineNumber: $0.lineNumber,
+                    line: $0.line.isEmpty ? TaskRenderer.render($0.task) : $0.line,
+                    heading: $0.heading
+                )
+            },
+            files: Set(vault.frontmatter.keys).union(vault.inlineTags.keys).sorted().map {
+                LoadInput.File(path: $0, frontmatter: vault.frontmatter[$0], tags: vault.inlineTags[$0] ?? [])
+            }
+        )
+        _ = try call("loadTasks", with: input)
         try check()
-        loadedTasks = allTasks
-        byLocation = Dictionary(allTasks.map { ("\($0.path)#\($0.lineNumber)", $0) }, uniquingKeysWith: { first, _ in first })
+        loadedVault = vault
+        byLocation = Dictionary(vault.tasks.map { ("\($0.path)#\($0.lineNumber)", $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Calls `TasksEngine.<function>(JSON.parse(<input as JSON>))`.
+    private func call<Input: Encodable>(_ function: String, with input: Input) throws -> JSValue? {
+        let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
+        guard let fn = context.objectForKeyedSubscript("TasksEngine")?.objectForKeyedSubscript(function),
+              !fn.isUndefined,
+              let parse = context.objectForKeyedSubscript("JSON")?.objectForKeyedSubscript("parse") else {
+            throw EngineError.javaScript("TasksEngine.\(function) not found")
+        }
+        let argument = parse.call(withArguments: [json])
+        try check()
+        return fn.call(withArguments: [argument as Any])
     }
 
     private struct Output: Decodable {

@@ -35208,12 +35208,15 @@ ${statement.explainStatement("    ")}
   }
   var loadedTasks = [];
   var fileCache = /* @__PURE__ */ new Map();
-  var frontmatterByPath = /* @__PURE__ */ new Map();
+  var fileInfoByPath = /* @__PURE__ */ new Map();
   function fileFor(path) {
     let file = fileCache.get(path);
     if (!file) {
-      const frontmatter = frontmatterByPath.get(path);
-      file = new TasksFile(path, frontmatter ? { frontmatter } : {});
+      const info = fileInfoByPath.get(path);
+      const metadata = {};
+      if (info?.frontmatter) metadata.frontmatter = info.frontmatter;
+      if (info?.tags && info.tags.length > 0) metadata.tags = info.tags.map((tag) => ({ tag }));
+      file = new TasksFile(path, metadata);
       fileCache.set(path, file);
     }
     return file;
@@ -35221,7 +35224,7 @@ ${statement.explainStatement("    ")}
   function loadTasks(input) {
     if (!ready) throw new Error("call initialise() first");
     fileCache = /* @__PURE__ */ new Map();
-    frontmatterByPath = new Map((input.files ?? []).map((f) => [f.path, f.frontmatter]));
+    fileInfoByPath = new Map((input.files ?? []).map((f) => [f.path, f]));
     loadedTasks = [];
     for (const t2 of input.tasks) {
       const location = new TaskLocation(fileFor(t2.path), t2.lineNumber, 0, 0, t2.heading);

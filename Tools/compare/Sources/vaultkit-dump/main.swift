@@ -14,11 +14,11 @@ guard args.count >= 3 else {
 }
 let root = URL(fileURLWithPath: args[1])
 let compact = ProcessInfo.processInfo.environment["COMPACT"] != nil
-let allTasks = VaultScanner.scan(root: root)
-// ENGINE=swift uses the built-in Swift engine; default is the Tasks plugin's own (JavaScriptCore).
-let pluginEngine: TasksPluginEngine? = ProcessInfo.processInfo.environment["ENGINE"] == "swift" ? nil : try! TasksPluginEngine()
+let vault = VaultScanner.index(root: root)
+let allTasks = vault.tasks
+let engine = try! TasksPluginEngine()
 // ENABLE_JS=1 allows `… by function` queries (match it to the Tasks setting in Obsidian).
-pluginEngine?.enableJavaScript = ProcessInfo.processInfo.environment["ENABLE_JS"] != nil
+engine.enableJavaScript = ProcessInfo.processInfo.environment["ENABLE_JS"] != nil
 
 func describe(_ task: TaskItem) -> String {
     var line = "[\(task.statusSymbol)] \(task.description)"
@@ -30,7 +30,7 @@ func describe(_ task: TaskItem) -> String {
 }
 
 if !compact {
-    print("Indexed \(allTasks.count) tasks in \(VaultScanner.markdownFiles(root: root).count) files")
+    print("Indexed \(allTasks.count) tasks in \(vault.files.count) files")
     print("Vault check: \(VaultValidator.validate(folder: root))")
 }
 
@@ -42,7 +42,7 @@ for spec in args.dropFirst(2) {
         print("!! cannot read \(file)")
         continue
     }
-    let result = TaskListBuilder.build(content: content, filePath: file, allTasks: allTasks, onlyHeading: heading, pluginEngine: pluginEngine)
+    let result = TaskListBuilder.build(content: content, filePath: file, vault: vault, onlyHeading: heading, engine: engine)
     if !compact {
         print("\n=== \(file)\(heading.map { " › \($0)" } ?? "") — \(result.count) tasks")
     }
@@ -61,8 +61,6 @@ for spec in args.dropFirst(2) {
             print("  (no matching tasks)")
         case .queryError(let message):
             print("  ✖ Query error: \(message)")
-        case .unsupported(let lines):
-            print("  ⚠ Not applied: \(lines.joined(separator: " · "))")
         }
     }
 }

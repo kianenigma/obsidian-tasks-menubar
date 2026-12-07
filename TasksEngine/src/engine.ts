@@ -17,7 +17,9 @@ export interface InputTask {
 
 export interface InputFile {
     path: string;
-    frontmatter?: Record<string, unknown>;
+    frontmatter?: Record<string, unknown> | null;
+    /** Inline `#tags` in the note body; with frontmatter tags these make up `task.file.tags`. */
+    tags?: string[];
 }
 
 export interface RunInput {
@@ -56,13 +58,17 @@ export async function initialise(): Promise<void> {
 
 let loadedTasks: Task[] = [];
 let fileCache = new Map<string, TasksFile>();
-let frontmatterByPath = new Map<string, Record<string, unknown> | undefined>();
+let fileInfoByPath = new Map<string, InputFile>();
 
 function fileFor(path: string): TasksFile {
     let file = fileCache.get(path);
     if (!file) {
-        const frontmatter = frontmatterByPath.get(path);
-        file = new TasksFile(path, frontmatter ? { frontmatter } : {});
+        // Shaped like Obsidian's CachedMetadata, which is what TasksFile reads.
+        const info = fileInfoByPath.get(path);
+        const metadata: Record<string, unknown> = {};
+        if (info?.frontmatter) metadata.frontmatter = info.frontmatter;
+        if (info?.tags && info.tags.length > 0) metadata.tags = info.tags.map((tag) => ({ tag }));
+        file = new TasksFile(path, metadata);
         fileCache.set(path, file);
     }
     return file;
@@ -72,7 +78,7 @@ function fileFor(path: string): TasksFile {
 export function loadTasks(input: { tasks: InputTask[]; files?: InputFile[] }): number {
     if (!ready) throw new Error('call initialise() first');
     fileCache = new Map();
-    frontmatterByPath = new Map((input.files ?? []).map((f) => [f.path, f.frontmatter]));
+    fileInfoByPath = new Map((input.files ?? []).map((f) => [f.path, f]));
     loadedTasks = [];
     for (const t of input.tasks) {
         const location = new TaskLocation(fileFor(t.path), t.lineNumber, 0, 0, t.heading);

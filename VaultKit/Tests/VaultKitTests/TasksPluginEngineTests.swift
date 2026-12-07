@@ -64,4 +64,30 @@ final class TasksPluginEngineTests: XCTestCase {
         XCTAssertEqual(TasksPluginEngine.displayName("[[Inbox]]"), "Inbox")
         XCTAssertEqual(TasksPluginEngine.displayName("[[Projects/Web|Web]] / x"), "Web / x")
     }
+
+    func testFrontmatterReachesTheEngine() throws {
+        let engine = try TasksPluginEngine()
+        engine.enableJavaScript = true
+        let vault = VaultIndex(
+            tasks: tasks,
+            files: ["Inbox.md", "Projects/Web.md"],
+            frontmatter: ["Projects/Web.md": ["project": .string("web"), "tags": .list([.string("client")])]]
+        )
+        let byProperty = try engine.run(
+            query: "filter by function task.file.property('project') === 'web'",
+            queryFilePath: "Dashboard.md", vault: vault)
+        XCTAssertNil(byProperty.error)
+        XCTAssertEqual(byProperty.groups.flatMap(\.tasks).map(\.path), ["Projects/Web.md"])
+
+        let byTag = try engine.run(
+            query: "filter by function task.file.tags.includes('#client')",
+            queryFilePath: "Dashboard.md", vault: vault)
+        XCTAssertNil(byTag.error)
+        XCTAssertEqual(byTag.groups.flatMap(\.tasks).map(\.path), ["Projects/Web.md"])
+    }
+
+    func testErrorsCarryTheTasksQueryPrefix() throws {
+        let result = try Self.engine.run(query: "dew before tomorrow", queryFilePath: "Dashboard.md", allTasks: tasks)
+        XCTAssertTrue(result.error?.hasPrefix("Tasks query: do not understand query") == true, result.error ?? "nil")
+    }
 }

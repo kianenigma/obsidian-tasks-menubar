@@ -1,7 +1,7 @@
 import Foundation
 
 /// A task paired with where it lives in the vault. `VaultScanner` produces these across the whole
-/// vault; `TasksQuery` matches against them (`path includes …`, `group by …`, etc.).
+/// vault; the Tasks plugin engine resolves query blocks against them.
 public struct IndexedTask: Equatable, Sendable, Identifiable {
     public let task: TaskItem
     /// Vault-relative path including filename, e.g. `🐮 RTM/🚨 ASAP.md`.
