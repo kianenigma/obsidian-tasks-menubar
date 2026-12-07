@@ -6,6 +6,7 @@ import VaultKit
 // Prints what the menu-bar app would list for each note (optionally limited to one heading),
 // using the same VaultKit calls as the app. With COMPACT=1 it prints only `## headings`, group
 // names and `[status] description` lines, the format compare.sh diffs against the Tasks plugin.
+// TODAY=YYYY-MM-DD pins the date relative queries (`due today`, `next week`) are resolved against.
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
@@ -19,6 +20,16 @@ let allTasks = vault.tasks
 let engine = try! TasksPluginEngine()
 // ENABLE_JS=1 allows `… by function` queries (match it to the Tasks setting in Obsidian).
 engine.enableJavaScript = ProcessInfo.processInfo.environment["ENABLE_JS"] != nil
+if let today = ProcessInfo.processInfo.environment["TODAY"], !today.isEmpty {
+    // Local noon, like the pinned clock in obsidian-dump.js, so time zones can't shift the day.
+    let parts = today.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3,
+          let noon = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) else {
+        FileHandle.standardError.write(Data("TODAY must be YYYY-MM-DD, got \(today)\n".utf8))
+        exit(2)
+    }
+    try! engine.pinClock(to: noon)
+}
 
 func describe(_ task: TaskItem) -> String {
     var line = "[\(task.statusSymbol)] \(task.description)"
@@ -60,7 +71,13 @@ for spec in args.dropFirst(2) {
         case .emptyBlock:
             print("  (no matching tasks)")
         case .queryError(let message):
-            print("  ✖ Query error: \(message)")
+            if compact {
+                // Same shape as obsidian-dump.js: whitespace collapsed, first 400 characters.
+                let flat = message.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                print("  [error] \(flat.prefix(400))")
+            } else {
+                print("  ✖ Query error: \(message)")
+            }
         }
     }
 }

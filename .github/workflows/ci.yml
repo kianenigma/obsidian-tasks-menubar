@@ -22,6 +22,9 @@ jobs:
         working-directory: VaultKit
         run: swift test
 
+      - name: Compare with the recorded Tasks plugin output
+        run: Tools/compare/snapshots.sh check
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

@@ -51,6 +51,14 @@ package: gen
 compare vault note:
     Tools/compare/compare.sh "{{vault}}" "{{note}}"
 
+# Check VaultKit against the recorded Tasks plugin output in TestVault/.expected (what CI runs)
+check-snapshots:
+    Tools/compare/snapshots.sh check
+
+# Re-record TestVault/.expected from the real Tasks plugin; `vault` must be open in Obsidian and hold TestVault's notes
+snapshot vault:
+    Tools/compare/snapshots.sh record "{{vault}}"
+
 # Rebuild the bundled Tasks plugin query engine (needs Node; source is the TasksEngine/upstream submodule)
 engine:
     git submodule update --init TasksEngine/upstream

@@ -1,0 +1,43 @@
+## Overdue
+    [ ] Stale overdue task
+    [ ] Order tulip bulbs
+    [ ] Call the plumber about the leak
+## Today
+    [ ] Review designs with the team
+    [ ] Water the plants
+    [ ] Buy a birthday present for Sam
+## Next up
+    [ ] Follow up with Alex about the contract
+    [ ] Weekly sync
+    [/] Draft the quarterly report
+    [ ] Ship the new header
+    [ ] Migrate blog posts
+## High priority, by file
+  [group] 2026-12-07
+    [ ] Follow up with Alex about the contract
+  [group] Inbox
+    [ ] Call the plumber about the leak
+  [group] Website Redesign
+    [ ] Review designs with the team
+    [ ] Ship the new header
+## Work tag
+  [group] Daily/2026-12-07.md
+    [ ] Follow up with Alex about the contract
+  [group] Inbox.md
+    [/] Draft the quarterly report
+  [group] Projects/Website Redesign.md
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Weekly sync
+    [ ] Pick a colour palette
+    [ ] Migrate blog posts
+    [ ] Write copy for the landing page
+## No date
+    [ ] Nested subtask under the unicode one
+    [ ] Pick a colour palette
+    [ ] Prune the roses
+    [ ] Read the Swift concurrency proposal
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Write copy for the landing page
+## Unsupported on purpose
+  (no matching tasks)

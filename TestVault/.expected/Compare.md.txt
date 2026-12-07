@@ -1,0 +1,237 @@
+## Not done by description
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+    [/] Draft the quarterly report
+    [ ] Follow up with Alex about the contract
+    [ ] Migrate blog posts
+    [ ] Nested subtask under the unicode one
+    [ ] Order tulip bulbs
+    [ ] Pick a colour palette
+    [ ] Prune the roses
+    [ ] Read the Swift concurrency proposal
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Water the plants
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+## Done
+    [-] Cancelled: book the conference hotel
+    [x] Pay the electricity bill
+    [x] Rake leaves
+## Home by due
+    [ ] Order tulip bulbs
+    [ ] Call the plumber about the leak
+    [ ] Water the plants
+    [ ] Prune the roses
+## Projects by folder
+  [group] Projects/
+    [ ] Migrate blog posts
+    [ ] Order tulip bulbs
+    [ ] Pick a colour palette
+    [ ] Prune the roses
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+## Scheduled
+    [ ] Write copy for the landing page
+## Starts before
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+    [/] Draft the quarterly report
+    [ ] Follow up with Alex about the contract
+    [ ] Migrate blog posts
+    [ ] Nested subtask under the unicode one
+    [ ] Order tulip bulbs
+    [ ] Pick a colour palette
+    [ ] Prune the roses
+    [ ] Read the Swift concurrency proposal
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Water the plants
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+## Low priority
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Migrate blog posts
+    [ ] Nested subtask under the unicode one
+    [ ] Order tulip bulbs
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Water the plants
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+    [ ] Read the Swift concurrency proposal
+    [ ] Prune the roses
+## Description includes
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Call the plumber about the leak
+    [/] Draft the quarterly report
+    [ ] Follow up with Alex about the contract
+    [ ] Nested subtask under the unicode one
+    [ ] Prune the roses
+    [ ] Read the Swift concurrency proposal
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Water the plants
+    [ ] Write copy for the landing page
+## Recurring
+    [ ] Water the plants
+    [ ] Weekly sync
+## By priority
+  [group] Highest priority
+    [ ] Review designs with the team
+  [group] High priority
+    [ ] Call the plumber about the leak
+    [ ] Follow up with Alex about the contract
+    [ ] Ship the new header
+  [group] Medium priority
+    [/] Draft the quarterly report
+    [ ] Pick a colour palette
+  [group] Normal priority
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Migrate blog posts
+    [ ] Nested subtask under the unicode one
+    [ ] Order tulip bulbs
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Water the plants
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+  [group] Low priority
+    [ ] Read the Swift concurrency proposal
+  [group] Lowest priority
+    [ ] Prune the roses
+## By status
+  [group] Done
+    [-] Cancelled: book the conference hotel
+    [x] Pay the electricity bill
+    [x] Rake leaves
+  [group] Todo
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+    [/] Draft the quarterly report
+    [ ] Follow up with Alex about the contract
+    [ ] Migrate blog posts
+    [ ] Nested subtask under the unicode one
+    [ ] Order tulip bulbs
+    [ ] Pick a colour palette
+    [ ] Prune the roses
+    [ ] Read the Swift concurrency proposal
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Water the plants
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+## By heading
+  [group] Backlog
+    [ ] Migrate blog posts
+    [ ] Pick a colour palette
+    [ ] Write copy for the landing page
+  [group] Garden
+    [ ] Order tulip bulbs
+    [ ] Prune the roses
+  [group] Inbox
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+    [/] Draft the quarterly report
+    [ ] Nested subtask under the unicode one
+    [ ] Read the Swift concurrency proposal
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+  [group] Old Project
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+  [group] Tasks
+    [ ] Follow up with Alex about the contract
+    [ ] Water the plants
+  [group] This week
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Weekly sync
+## Due before reverse
+    [ ] Review designs with the team
+    [ ] Water the plants
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+    [ ] Order tulip bulbs
+    [ ] Stale overdue task
+## Filename includes
+    [ ] Follow up with Alex about the contract
+    [ ] Water the plants
+## Path excludes with limit
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+## Due after grouped
+  [group] 2026-12-08 Tuesday
+    [ ] Follow up with Alex about the contract
+    [ ] Weekly sync
+  [group] 2026-12-09 Wednesday
+    [/] Draft the quarterly report
+  [group] 2026-12-11 Friday
+    [ ] Ship the new header
+  [group] 2026-12-18 Friday
+    [ ] Migrate blog posts
+  [group] 2026-12-20 Sunday
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+## No priority
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Migrate blog posts
+    [ ] Nested subtask under the unicode one
+    [ ] Order tulip bulbs
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+    [ ] Water the plants
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+## By path
+  [group] Archive/Old Project
+    [ ] Stale overdue task
+    [ ] Stale task with no date that should be excluded by the "No date" query
+  [group] Daily/2026-12-07
+    [ ] Follow up with Alex about the contract
+    [ ] Water the plants
+  [group] Inbox
+    [ ] A very long task description that keeps going and going to check how the menu bar panel truncates text that is far wider than the panel itself
+    [ ] Buy a birthday present for Sam
+    [ ] Call the plumber about the leak
+    [/] Draft the quarterly report
+    [ ] Nested subtask under the unicode one
+    [ ] Read the Swift concurrency proposal
+    [ ] Unicode check: café, naïve, 日本語, emoji 🎉
+  [group] Projects/Garden
+    [ ] Order tulip bulbs
+    [ ] Prune the roses
+  [group] Projects/Website Redesign
+    [ ] Migrate blog posts
+    [ ] Pick a colour palette
+    [ ] Review designs with the team
+    [ ] Ship the new header
+    [ ] Weekly sync
+    [ ] Write copy for the landing page
+## Scheduled on
+    [ ] Write copy for the landing page
+## Done date sort
+    [x] Rake leaves
+    [x] Pay the electricity bill
+    [-] Cancelled: book the conference hotel
