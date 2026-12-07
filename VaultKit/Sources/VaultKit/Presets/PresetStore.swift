@@ -57,7 +57,12 @@ public final class PresetStore {
 
     @discardableResult
     public func addPreset(name: String, file: String, heading: String) -> Preset {
-        let preset = Preset(name: name, file: file, heading: heading)
+        addPreset(Preset(name: name, file: file, heading: heading))
+    }
+
+    /// Appends a tab and makes it the active one.
+    @discardableResult
+    public func addPreset(_ preset: Preset) -> Preset {
         presets.append(preset)
         activePresetID = preset.id
         persist()
@@ -73,6 +78,16 @@ public final class PresetStore {
             $0.file = file
             $0.heading = heading
         }
+    }
+
+    /// Switches a tab between showing a note and running a query. The other kind's settings are
+    /// kept, so switching back restores them.
+    public func setKind(_ id: UUID, to kind: Preset.Kind) {
+        mutate(id) { $0.kind = kind }
+    }
+
+    public func update(_ id: UUID, query: String) {
+        mutate(id) { $0.query = query }
     }
 
     public func moveUp(_ id: UUID) {
@@ -91,7 +106,7 @@ public final class PresetStore {
         guard let i = presets.firstIndex(where: { $0.id == id }) else { return }
         presets.remove(at: i)
         if presets.isEmpty {
-            presets = [Self.seedPreset()]
+            presets = Preset.starterTabs()
         }
         if !presets.contains(where: { $0.id == activePresetID }) {
             // Focus the survivor nearest the removed slot.
@@ -116,12 +131,12 @@ public final class PresetStore {
         persist()
     }
 
-    /// Selecting a new vault wipes all tabs and settings, leaving one fresh default preset.
+    /// Selecting a new vault wipes all tabs and settings, leaving the starter tabs.
     /// JavaScript in queries is switched off again: it's a trust decision about that vault's notes.
     public func setVault(_ path: String) {
         vaultPath = path
         allowJavaScriptQueries = false
-        presets = [Self.seedPreset()]
+        presets = Preset.starterTabs()
         activePresetID = presets[0].id
         persist()
     }
@@ -160,7 +175,7 @@ public final class PresetStore {
     /// Replace all presets from an exported document. Keeps the current vault; focuses the first tab.
     public func importData(_ data: Data) throws {
         let doc = try JSONDecoder().decode(PresetDocument.self, from: data)
-        presets = doc.presets.isEmpty ? [Self.seedPreset()] : doc.presets
+        presets = doc.presets.isEmpty ? Preset.starterTabs() : doc.presets
         activePresetID = presets[0].id
         persist()
     }
@@ -189,16 +204,12 @@ public final class PresetStore {
            !doc.presets.isEmpty {
             return doc.presets
         }
-        // First launch: migrate the legacy single config if present, else seed a default.
+        // First launch: migrate the legacy single config if present, else start with the starter tabs.
         let file = defaults.string(forKey: Key.legacyFile)
         let heading = defaults.string(forKey: Key.legacyHeading) ?? ""
         if let file, !file.isEmpty {
             return [Preset(name: Preset.defaultName(file: file, heading: heading), file: file, heading: heading)]
         }
-        return [seedPreset()]
-    }
-
-    private static func seedPreset() -> Preset {
-        Preset(name: Preset.defaultName(file: "Dashboard.md", heading: ""), file: "Dashboard.md", heading: "")
+        return Preset.starterTabs()
     }
 }

@@ -9,7 +9,8 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 ## Features
 
 - **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, due date, tags.
-- **Tabs.** Each tab shows one note, optionally limited to one heading. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
+- **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
+- **Useful from the start.** A new install (and every newly chosen vault) starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
 - **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
 - **Click to open.** Clicking a task opens its note in Obsidian.
@@ -37,7 +38,7 @@ Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from 
 ## Using it
 
 1. Click the checklist icon in the menu bar, then **Choose Vault…** and pick your vault folder.
-2. Open **Settings** (the gear in the panel, or ⌘,). Under **Tabs**, pick a **note** for each tab (type to search) and, optionally, a **heading**.
+2. It starts with the *Today*, *Overdue* and *Next 7 days* tabs. To change them or add more, open **Settings** (the gear in the panel, or ⌘,) → **Tabs**. A tab shows either **a note** (type to search; optionally limited to a **heading**) or **a query**, typed as you would inside a ```` ```tasks ```` block. An invalid query shows the plugin's error as you type.
 3. Use **+** under the tab list for more views. Click a tab in the panel to switch to it.
 4. Under **General**, turn on **Launch at login** to start the app with your Mac. Move the app to Applications first: the login item points at the copy you turn it on from. You can also change it in System Settings → General → Login Items.
 

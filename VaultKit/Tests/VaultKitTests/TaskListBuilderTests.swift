@@ -86,3 +86,101 @@ final class TaskListBuilderTests: XCTestCase {
         }
     }
 }
+
+/// Query tabs: a Tasks query run against the whole vault, without a note.
+final class QueryTabTests: XCTestCase {
+    private static let engine = try! TasksPluginEngine()
+
+    /// A date `days` from today, as the Tasks plugin writes it.
+    private func day(_ days: Int) -> String {
+        let date = Calendar.current.date(byAdding: .day, value: days, to: Date())!
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func vault(_ lines: [(String, String)]) -> VaultIndex {
+        var index = VaultIndex()
+        for (n, (path, line)) in lines.enumerated() {
+            index.tasks.append(IndexedTask(task: TaskParser.parse(line: line)!, path: path, heading: nil, lineNumber: n, line: line))
+        }
+        index.files = Array(Set(lines.map(\.0))).sorted()
+        return index
+    }
+
+    private lazy var sample = vault([
+        ("Inbox.md", "- [ ] Pay rent 📅 \(day(0))"),
+        ("Inbox.md", "- [ ] Urgent call 🔺 📅 \(day(0))"),
+        ("Inbox.md", "- [x] Done today 📅 \(day(0)) ✅ \(day(0))"),
+        ("Work.md", "- [ ] Late report 📅 \(day(-3))"),
+        ("Work.md", "- [ ] Later report 📅 \(day(-1))"),
+        ("Work.md", "- [ ] Tomorrow thing 📅 \(day(1))"),
+        ("Work.md", "- [ ] In a week 📅 \(day(7))"),
+        ("Work.md", "- [ ] Too far 📅 \(day(8))"),
+        ("Home.md", "- [ ] No date"),
+    ])
+
+    private func run(_ name: String) -> [String] {
+        let query = Preset.starterTabs().first { $0.name == name }!.query
+        let result = TaskListBuilder.build(query: query, vault: sample, engine: Self.engine)
+        return result.items.flatMap { item -> [String] in
+            guard case .group(let group, let tasks) = item else { return ["\(item)"] }
+            return (group.isEmpty ? [] : ["[\(group)]"]) + tasks.map(\.task.description)
+        }
+    }
+
+    func testTodayStarterTab() {
+        XCTAssertEqual(run("Today"), ["Urgent call", "Pay rent"], "sorted by priority, done tasks hidden")
+    }
+
+    func testOverdueStarterTab() {
+        XCTAssertEqual(run("Overdue"), ["Late report", "Later report"])
+    }
+
+    func testNextSevenDaysStarterTab() {
+        let rows = run("Next 7 days")
+        XCTAssertEqual(rows.filter { !$0.hasPrefix("[") }, ["Tomorrow thing", "In a week"])
+        XCTAssertEqual(rows.filter { $0.hasPrefix("[") }.count, 2, "grouped by due date: \(rows)")
+    }
+
+    func testCountsDistinctTasks() {
+        let result = TaskListBuilder.build(query: "not done", vault: sample, engine: Self.engine)
+        XCTAssertEqual(result.count, 8)
+    }
+
+    func testInvalidQueryShowsThePluginsError() {
+        let result = TaskListBuilder.build(query: "not done\ndew before tomorrow", vault: sample, engine: Self.engine)
+        guard case .queryError(let message) = result.items.first else {
+            return XCTFail("expected an error, got \(result.items)")
+        }
+        XCTAssertTrue(message.contains("dew before tomorrow"), message)
+        XCTAssertEqual(result.count, 0)
+    }
+
+    func testNoMatchesIsAnEmptyBlock() {
+        let result = TaskListBuilder.build(query: "path includes Nowhere", vault: sample, engine: Self.engine)
+        XCTAssertEqual(result.items, [.emptyBlock])
+    }
+
+    func testMissingEngineIsReported() {
+        let result = TaskListBuilder.build(query: "not done", vault: sample, engine: nil, engineError: "boom")
+        XCTAssertEqual(result.items, [.queryError("The Tasks query engine failed to load: boom")])
+    }
+
+    func testRunnerBuildsAndChecksQueryTabs() async {
+        let runner = TasksQueryRunner()
+        let tab = Preset(name: "Overdue", query: "not done\ndue before today")
+        let rows = await runner.build(preset: tab, noteContent: nil, vault: sample, allowJavaScript: false)
+        XCTAssertEqual(rows.count, 2)
+
+        let valid = await runner.check(query: "not done\ndue before today", vault: sample, allowJavaScript: false)
+        guard case .valid(let count, let explanation) = valid else { return XCTFail("\(valid)") }
+        XCTAssertEqual(count, 2)
+        XCTAssertFalse(explanation.isEmpty)
+
+        let invalid = await runner.check(query: "dew before tomorrow", vault: sample, allowJavaScript: false)
+        guard case .invalid(let message) = invalid else { return XCTFail("\(invalid)") }
+        XCTAssertTrue(message.contains("do not understand"), message)
+    }
+}
