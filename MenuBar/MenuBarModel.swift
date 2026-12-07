@@ -20,12 +20,24 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var isScanning = false
     @Published private(set) var status: String?
     @Published private(set) var validation: VaultValidationResult?
+    /// When the vault index was last brought up to date (full scan or a change from the watcher).
+    @Published private(set) var lastRefresh: Date?
+    /// True while the vault folder is watched for changes.
+    @Published private(set) var isWatching = false
 
     private var vaultIndex = VaultIndex()
     /// Runs the Tasks plugin's query engine off the main thread.
     private let runner = TasksQueryRunner()
     /// Bumped on every rebuild so a slow, stale build never overwrites a newer one.
     private var buildGeneration = 0
+
+    /// Reports notes that change on disk, so edits made in Obsidian show up without Refresh.
+    private var watcher: VaultWatcher?
+    /// Scans and patches of `vaultIndex` run one at a time, in order, so none is lost.
+    private var indexWork: Task<Void, Never>?
+    private var panelIsOpen = false
+    /// The index changed while the panel was closed; rebuild the list when it opens.
+    private var needsRebuild = false
 
     /// Isolated preferences used by `just run-sample`, so dev runs never touch real config.
     static let devSuite = "io.github.kianenigma.obsidian-tasks-menubar.dev"
@@ -79,30 +91,114 @@ final class MenuBarModel: ObservableObject {
 
     // MARK: - Vault scanning
 
+    /// Full rescan of the vault (launch, vault change, the Refresh button).
     func rescan() async {
+        await serially { await self.fullScan() }.value
+    }
+
+    func refresh() {
+        Task { await rescan() }
+    }
+
+    /// The menu-bar panel was opened or closed. Changes that arrived while it was closed are
+    /// applied to the list when it opens.
+    func panelVisibilityChanged(isOpen: Bool) {
+        panelIsOpen = isOpen
+        if isOpen, needsRebuild {
+            rebuild()
+        }
+    }
+
+    private func fullScan() async {
         guard !vaultPath.isEmpty else {
+            stopWatching()
             validation = nil
             vaultIndex = VaultIndex()
             allFiles = []
             renderItems = []
             taskCount = 0
+            lastRefresh = nil
             status = "Choose your Obsidian vault folder in Settings."
             return
         }
         isScanning = true
         let root = URL(fileURLWithPath: vaultPath)
         validation = VaultValidator.validate(folder: root)
+        // Watch first, so a note saved during the scan still gets reported afterwards.
+        startWatching(root)
         let index = await Task.detached(priority: .userInitiated) {
             VaultScanner.index(root: root)
         }.value
+        guard root.path == vaultPath else { return }   // the vault changed meanwhile
         allFiles = index.files
         vaultIndex = index
+        lastRefresh = Date()
         isScanning = false
         rebuild()
     }
 
-    func refresh() {
-        Task { await rescan() }
+    private func startWatching(_ root: URL) {
+        if watcher?.root == root { return }
+        stopWatching()
+        let watcher = VaultWatcher(root: root) { [weak self] change in
+            Task { @MainActor in self?.vaultChanged(change, root: root) }
+        }
+        isWatching = watcher.start()
+        self.watcher = isWatching ? watcher : nil
+    }
+
+    private func stopWatching() {
+        watcher?.stop()
+        watcher = nil
+        isWatching = false
+    }
+
+    private func vaultChanged(_ change: VaultWatcher.Change, root: URL) {
+        guard root.path == vaultPath else { return }
+        switch change {
+        case .rescan:
+            refresh()
+        case .paths(let paths):
+            serially { await self.patch(paths, root: root) }
+        }
+    }
+
+    /// Re-reads only the notes that changed and updates the index in place.
+    private func patch(_ paths: Set<String>, root: URL) async {
+        guard root.path == vaultPath else { return }
+        let before = vaultIndex
+        let after = await Task.detached(priority: .userInitiated) {
+            VaultScanner.apply(changes: paths, to: before, root: root)
+        }.value
+        guard root.path == vaultPath else { return }
+        lastRefresh = Date()
+        guard after != before || activePresetReads(paths) else { return }
+        vaultIndex = after
+        allFiles = after.files
+        if panelIsOpen {
+            rebuild()
+        } else {
+            // Rebuilding reloads every task into the engine; wait until someone looks.
+            needsRebuild = true
+        }
+    }
+
+    /// A note tab re-reads its note on every build, so an edit there matters even when it
+    /// changes no task (e.g. a query block's text).
+    private func activePresetReads(_ paths: Set<String>) -> Bool {
+        let preset = activePreset
+        return preset.kind == .note && paths.contains(preset.file)
+    }
+
+    @discardableResult
+    private func serially(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = indexWork
+        let task = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+        indexWork = task
+        return task
     }
 
     // MARK: - Tab selection & CRUD
@@ -189,6 +285,7 @@ final class MenuBarModel: ObservableObject {
     }
 
     private func rebuild() {
+        needsRebuild = false
         buildGeneration += 1
         let generation = buildGeneration
         guard !vaultPath.isEmpty else { return }

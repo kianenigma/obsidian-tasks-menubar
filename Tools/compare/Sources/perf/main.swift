@@ -13,3 +13,7 @@ for (i, q) in blocks.enumerated() {
     print("query \(i + 1) (\(r.taskCount) results):", ms(t))
 }
 t = Date(); _ = TaskListBuilder.build(content: content, filePath: "Dashboard.md", vault: vault, onlyHeading: nil, engine: engine); print("whole note (tasks already loaded):", ms(t))
+if let changed = vault.files.first {
+    t = Date(); let patched = VaultScanner.apply(changes: [changed], to: vault, root: root); print("patch index for one changed note (\(patched.tasks.count) tasks):", ms(t))
+    t = Date(); _ = try! engine.run(query: "limit 1", queryFilePath: "x.md", vault: patched); print("reload engine after the patch:", ms(t))
+}
