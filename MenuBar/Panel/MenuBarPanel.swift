@@ -162,12 +162,21 @@ struct MenuBarPanel: View {
             Text("No matching tasks")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
-        case .unsupported(let lines):
+        case .queryError(let message):
             HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
-                Text("Not applied: \(lines.joined(separator: " · "))")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Image(systemName: "xmark.octagon").foregroundStyle(.red).font(.caption)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // The plugin's message says JavaScript is disabled but not where this app's switch is.
+                    if !model.allowJavaScriptQueries, message.contains("JavaScript is now disabled") {
+                        Text("To run it here, turn on Settings → Queries → Allow JavaScript in queries.")
+                            .font(.caption2.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
         }
     }

@@ -14,11 +14,13 @@ for (const [, title, q] of blocks) {
   await new Promise(r => setTimeout(r, 3000));
   const el = leaf.view.containerEl;
   out.push('## ' + title);
+  const before = out.length;
   el.querySelectorAll('.tasks-group-heading, li.task-list-item, .tasks-query-error, .tasks-count, .block-language-tasks pre').forEach(e => {
     if (e.matches('li')) out.push('    [' + (e.dataset.task || ' ') + '] ' + (e.querySelector('.task-description')?.textContent.trim() ?? e.textContent.trim()));
     else if (e.matches('.tasks-group-heading')) out.push('  [group] ' + e.textContent.trim());
     else out.push('  {' + e.className + '} ' + e.textContent.trim().replace(/\s+/g,' ').slice(0, 400));
   });
+  if (out.length === before) out.push('  (no matching tasks)');
 }
 await app.vault.delete(app.vault.getAbstractFileByPath('_e2e'), true);
 return out.join('\n');

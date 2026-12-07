@@ -50,3 +50,8 @@ package: gen
 # Diff VaultKit against the real Tasks plugin in a running Obsidian (see Tools/compare/compare.sh)
 compare vault note:
     Tools/compare/compare.sh "{{vault}}" "{{note}}"
+
+# Rebuild the bundled Tasks plugin query engine (needs Node; source is the TasksEngine/upstream submodule)
+engine:
+    git submodule update --init TasksEngine/upstream
+    cd TasksEngine && npm ci && npm run build

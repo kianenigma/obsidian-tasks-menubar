@@ -186,7 +186,7 @@ public enum TaskParser {
         body = result.replacingOccurrences(of: "  +", with: " ", options: .regularExpression)
     }
 
-    private static func isTagChar(_ c: Character) -> Bool {
+    static func isTagChar(_ c: Character) -> Bool {
         c.isLetter || c.isNumber || c == "_" || c == "-" || c == "/"
     }
 }

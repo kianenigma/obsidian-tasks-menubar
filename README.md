@@ -2,7 +2,7 @@
 
 A small macOS menu-bar app that shows the tasks in your [Obsidian](https://obsidian.md) vault, so you can see what's on your plate **without opening Obsidian**.
 
-It reads your vault's markdown files directly: no server, no account, no Obsidian plugin to install. It understands the [Obsidian Tasks plugin](https://publish.obsidian.md/tasks/) format (`📅` due, `⏫` priority, `🔁` recurrence, `#tags`, …) and runs ```` ```tasks ```` query blocks itself.
+It reads your vault's markdown files directly: no server, no account, no Obsidian plugin to install. It understands the [Obsidian Tasks plugin](https://publish.obsidian.md/tasks/) format (`📅` due, `⏫` priority, `🔁` recurrence, `#tags`, …) and runs ```` ```tasks ```` query blocks with **the Tasks plugin's own query engine**, bundled into the app, so results match what Obsidian shows.
 
 > Not affiliated with or endorsed by Obsidian. "Obsidian" is a trademark of Dynalist Inc.
 
@@ -11,24 +11,16 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 - **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, due date, tags.
 - **Tabs.** Each tab shows one note, optionally limited to one heading. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
-- **Honest about gaps.** Query lines the app can't run yet are shown as "Not applied" instead of being silently ignored, so the results are never quietly wrong.
+- **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
 - **Click to open.** Clicking a task opens its note in Obsidian.
 - **Read-only.** It never writes to your vault.
 - **Private.** No network access, no analytics. Everything stays on your Mac.
 
-### Supported query syntax
+### How queries run
 
-A native Swift reimplementation of the commonly used part of the Tasks query language:
+The app bundles the query engine from the [Tasks plugin's source](https://github.com/obsidian-tasks-group/obsidian-tasks) (MIT, currently 8.7.0) and runs it in JavaScriptCore, the JavaScript engine built into macOS. The app finds the task lines and each note's frontmatter and tags; the plugin's own code parses the tasks and does all filtering, sorting and grouping. An invalid query shows the plugin's error message, like in Obsidian. See [`TasksEngine/`](TasksEngine/README.md).
 
-- `done`, `not done`
-- `path`, `filename`, `description` `includes` / `does not include`
-- `tag includes`
-- `due`, `scheduled`, `starts` with `before` / `after` / `on`. Dates can be absolute or `today`, `tomorrow`, `yesterday`.
-- `has` / `no` `due` / `scheduled` / `start date`, `is [not] recurring`
-- `priority is [not] none | lowest | low | medium | high | highest`, `priority is above / below …`
-- `sort by …`, `group by …` (including `group by function task.file.path`), `limit`
-
-**Not supported yet** (shown as "Not applied"): `AND` / `OR` / `NOT`, `filter by function` and other JavaScript, regex matches, and relative dates beyond today/tomorrow/yesterday. See [the roadmap](TASKS.md).
+**JavaScript in queries.** `filter by function`, `sort by function` and `group by function` run JavaScript written in your notes. Like the Tasks plugin (since 8.0), the app refuses them unless you turn on **Settings → Queries → Allow JavaScript in queries**. Only turn it on for vaults whose notes you trust. Without it, such a query shows the plugin's "JavaScript is disabled" error.
 
 ## Install
 
@@ -62,17 +54,20 @@ just run          # build and launch (uses your real settings)
 just run-sample   # build and launch against ./SampleVault, with separate throwaway settings
 just test         # run the VaultKit test suite
 just package      # build a Release .app and zip it into dist/
+just engine       # rebuild the bundled Tasks query engine (needs Node; see TasksEngine/)
 ```
+
+Building the app does **not** need Node: the bundled engine (`VaultKit/Sources/VaultKit/Resources/tasks-engine.js`) is committed. Node is only needed to rebuild it, e.g. for a new Tasks release.
 
 ### Checking results against the real Tasks plugin
 
-`TestVault/` is a small vault with dated tasks, a `Dashboard.md`, and a `Compare.md` with about 20 queries. With Obsidian running, that vault open, the Tasks plugin enabled and the Obsidian CLI switched on (Settings → General → Command line interface), run:
+`TestVault/` is a small vault with dated tasks, a `Dashboard.md`, a `Compare.md` with about 20 queries and an `Advanced.md` with boolean, regex and relative-date queries. With Obsidian running, that vault open, the Tasks plugin enabled and the Obsidian CLI switched on (Settings → General → Command line interface), run:
 
 ```sh
 just compare ~/path/to/TestVault Compare.md
 ```
 
-It runs every query through both the real plugin and VaultKit and prints `IDENTICAL` or a diff.
+It runs every query through both the real plugin and VaultKit and prints `IDENTICAL` or a diff. Prefix it with `ENABLE_JS=1` if JavaScript queries are enabled in Obsidian's Tasks settings.
 
 The `.xcodeproj` is generated from `project.yml` and isn't committed; `just build` regenerates it.
 
@@ -82,7 +77,8 @@ The `.xcodeproj` is generated from `project.yml` and isn't committed; `just buil
 project.yml    XcodeGen spec (the .xcodeproj is generated from it)
 MenuBar/       The SwiftUI menu-bar app: panel, task rows, tabs, settings
 VaultKit/      Swift package with the real logic: markdown + task parsing, vault scanning,
-               the Tasks query engine, tabs storage. Fully unit-tested, no UI.
+               running the bundled Tasks engine, tabs storage. Fully unit-tested, no UI.
+TasksEngine/   Builds the Tasks plugin's query engine (git submodule) into one JS file
 SampleVault/   A small vault with edge cases, used by `just run-sample` and for manual testing
 TestVault/     Fixture vault for comparing results against the real Tasks plugin
 Tools/compare/ The comparison tool (`just compare`)

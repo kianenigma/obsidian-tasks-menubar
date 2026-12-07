@@ -186,4 +186,17 @@ final class PresetStoreTests: XCTestCase {
         XCTAssertFalse(PresetStore.migrate(from: freshDefaults(), to: new))
         XCTAssertNil(new.object(forKey: "vaultPath"))
     }
+
+    func testJavaScriptQueriesSettingPersistsAndResetsOnVaultChange() {
+        let d = freshDefaults()
+        let store = PresetStore(defaults: d)
+        XCTAssertFalse(store.allowJavaScriptQueries, "off by default, like the Tasks plugin")
+        store.setVault("/Users/me/Vault")
+        store.setAllowJavaScriptQueries(true)
+        XCTAssertTrue(PresetStore(defaults: d).allowJavaScriptQueries)
+
+        store.setVault("/Users/me/Other")
+        XCTAssertFalse(store.allowJavaScriptQueries, "a new vault starts untrusted")
+        XCTAssertFalse(PresetStore(defaults: d).allowJavaScriptQueries)
+    }
 }

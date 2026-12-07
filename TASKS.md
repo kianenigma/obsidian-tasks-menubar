@@ -21,8 +21,8 @@ on in parallel.
 - Test vault + `just compare` tool. Fixed 5 differences from the real Tasks plugin that it found:
   cancelled tasks matched `not done`; `starts` dropped tasks with no start date; and the labels of
   `group by` priority / status / folder / filename / path / date groups.
-- Known difference: Tasks 8.x disables JavaScript queries (`… by function`) unless the user turns
-  them on; this app still runs the few `… by function` forms it understands.
+- Queries now run on the Tasks plugin's own engine (see Phase 1, item 4), which replaced the
+  Swift query engine and its "Not applied" lines.
 
 ## Phase 1 — core
 
@@ -34,14 +34,19 @@ on in parallel.
 3. **Query tabs + starter tabs.** A tab can hold a Tasks query directly instead of pointing at a
    note. Ship ready-made *Today*, *Overdue* and *Next 7 days* tabs so a new user sees something
    useful without building a dashboard note first.
-4. **Wider query support.** `AND` / `OR` / `NOT` boolean filters; relative dates (`in 7 days`,
-   `this week`, `next month`, …); `done` date filters; `happens`. Also the plugin's **default
-   sort (urgency)**: queries without `sort by` currently list tasks in a different order than
-   Obsidian. VaultKit-only.
-5. **Compare against the real Tasks plugin in CI.** A local version exists: `just compare` diffs
-   VaultKit against the plugin running inside Obsidian (via the Obsidian CLI), using `TestVault/`.
-   On 2026-12-07 (Tasks 8.7.0) all 20 queries in `TestVault/Compare.md` matched. CI can't run
-   Obsidian, so this item is to run the plugin's (MIT) query engine in Node instead.
+4. ✅ **Full query support via the Tasks plugin's own engine.** Instead of extending a Swift
+   reimplementation, the plugin's query code (MIT, git submodule at `TasksEngine/upstream`) is
+   bundled with esbuild and run in JavaScriptCore. Every query feature works, including boolean
+   filters, relative dates, regex, `happens` and the default urgency sort. Note frontmatter and
+   inline tags are passed in; queries run off the main thread. JavaScript queries
+   (`… by function`) are off unless the user enables **Allow JavaScript in queries**, matching
+   Tasks 8.x. The Swift query engine was deleted.
+5. **Compare against the real Tasks plugin in CI.** `just compare` diffs the app against the plugin
+   running inside Obsidian (via the Obsidian CLI), using `TestVault/`. On 2026-12-07 (Tasks 8.7.0)
+   `Compare.md`, `Dashboard.md` and `Advanced.md` matched. Now that the engine is the plugin's own
+   code, what's left to check is the Swift side (finding task lines, frontmatter, tags) and the
+   `obsidian` shim. CI can't run Obsidian; a cheaper check is to snapshot the plugin's output for
+   `TestVault/` and diff against it.
 
 ## Phase 2 — polish
 
@@ -61,10 +66,10 @@ on in parallel.
     - Nested subtasks are shown flat, with no indent.
     - Scheduled ⏳ and start 🛫 dates aren't shown on rows (only due).
     - Task rows have no accessibility labels (VoiceOver reads only "button").
-    - The count next to the tabs adds up every block, so a task in two blocks counts twice, and a
-      block with "Not applied" lines counts all the tasks it couldn't filter.
-    - Decide what a block with "Not applied" lines should show. Today it lists the tasks with
-      those lines ignored, which can be far more than Obsidian shows (19 vs 0 in the test vault).
+    - ✅ The count next to the tabs added up every block, so a task in two blocks counted twice.
+      It now counts each task once.
+    - ✅ "Not applied" lines are gone: the plugin's engine runs every query, and an invalid one
+      shows the plugin's error like Obsidian does.
 
 ## Phase 3 — release
 

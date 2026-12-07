@@ -12,6 +12,7 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var activePresetID: UUID
     @Published private(set) var vaultPath: String
     @Published private(set) var windowSize: WindowSizePreset
+    @Published private(set) var allowJavaScriptQueries: Bool
 
     @Published private(set) var renderItems: [TaskListItem] = []
     @Published private(set) var allFiles: [String] = []
@@ -20,7 +21,11 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var status: String?
     @Published private(set) var validation: VaultValidationResult?
 
-    private var allTasks: [IndexedTask] = []
+    private var vaultIndex = VaultIndex()
+    /// Runs the Tasks plugin's query engine off the main thread.
+    private let runner = TasksQueryRunner()
+    /// Bumped on every rebuild so a slow, stale build never overwrites a newer one.
+    private var buildGeneration = 0
 
     /// Isolated preferences used by `just run-sample`, so dev runs never touch real config.
     static let devSuite = "io.github.kianenigma.obsidian-tasks-menubar.dev"
@@ -50,12 +55,19 @@ final class MenuBarModel: ObservableObject {
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
         windowSize = store.windowSize
+        allowJavaScriptQueries = store.allowJavaScriptQueries
         Task { await rescan() }
     }
 
     func setWindowSize(_ size: WindowSizePreset) {
         store.setWindowSize(size)
         sync()
+    }
+
+    func setAllowJavaScriptQueries(_ allowed: Bool) {
+        store.setAllowJavaScriptQueries(allowed)
+        sync()
+        rebuild()
     }
 
     var activePreset: Preset { store.activePreset }
@@ -70,7 +82,7 @@ final class MenuBarModel: ObservableObject {
     func rescan() async {
         guard !vaultPath.isEmpty else {
             validation = nil
-            allTasks = []
+            vaultIndex = VaultIndex()
             allFiles = []
             renderItems = []
             taskCount = 0
@@ -80,11 +92,11 @@ final class MenuBarModel: ObservableObject {
         isScanning = true
         let root = URL(fileURLWithPath: vaultPath)
         validation = VaultValidator.validate(folder: root)
-        let scanned = await Task.detached(priority: .userInitiated) {
-            (files: VaultScanner.markdownFiles(root: root), tasks: VaultScanner.scan(root: root))
+        let index = await Task.detached(priority: .userInitiated) {
+            VaultScanner.index(root: root)
         }.value
-        allFiles = scanned.files
-        allTasks = scanned.tasks
+        allFiles = index.files
+        vaultIndex = index
         isScanning = false
         rebuild()
     }
@@ -152,22 +164,39 @@ final class MenuBarModel: ObservableObject {
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
         windowSize = store.windowSize
+        allowJavaScriptQueries = store.allowJavaScriptQueries
     }
 
     private func rebuild() {
+        buildGeneration += 1
+        let generation = buildGeneration
         guard !vaultPath.isEmpty else { return }
         let preset = activePreset
         let fileURL = URL(fileURLWithPath: vaultPath).appendingPathComponent(preset.file)
         guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else {
+            isScanning = false
             renderItems = []
             taskCount = 0
             status = "Couldn't open \(preset.file) — pick a file in settings."
             return
         }
         let onlyHeading = preset.heading.isEmpty ? nil : preset.heading
-        let result = TaskListBuilder.build(content: content, filePath: preset.file, allTasks: allTasks, onlyHeading: onlyHeading)
-        renderItems = result.items
-        taskCount = result.count
-        status = result.items.isEmpty ? "Nothing to show for this file/heading yet." : nil
+        let vault = vaultIndex
+        let allowJavaScript = allowJavaScriptQueries
+        isScanning = true
+        Task {
+            let result = await runner.build(
+                content: content,
+                filePath: preset.file,
+                vault: vault,
+                onlyHeading: onlyHeading,
+                allowJavaScript: allowJavaScript
+            )
+            guard generation == buildGeneration else { return }
+            isScanning = false
+            renderItems = result.items
+            taskCount = result.count
+            status = result.items.isEmpty ? "Nothing to show for this file/heading yet." : nil
+        }
     }
 }
