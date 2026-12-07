@@ -16,7 +16,7 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
 - **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
 - **Always current.** The app watches your vault, so edits made in Obsidian show up in the panel within a second or two of being saved. **Refresh** still rescans everything.
-- **Click to open.** Clicking a task opens its note in Obsidian.
+- **Click to open.** Clicking a task opens its note in Obsidian. Right-click a task to copy its text or its markdown line, or to show its note in Finder.
 - **Read-only.** It never writes to your vault.
 - **Private.** No network access, no analytics. Everything stays on your Mac.
 

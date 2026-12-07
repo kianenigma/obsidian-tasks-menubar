@@ -10,6 +10,7 @@ struct TaskRow: View {
     /// "Today" for relative dates.
     let now: Date
     let onOpen: () -> Void
+    let onShowInFinder: () -> Void
 
     @State private var hovering = false
 
@@ -43,11 +44,28 @@ struct TaskRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .contextMenu { contextMenu }
         .help("Open \(task.filename) in Obsidian")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint("Opens in Obsidian")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// Right-click menu. Read-only, like the rest of the app: nothing here writes to the vault.
+    @ViewBuilder
+    private var contextMenu: some View {
+        Button("Open in Obsidian", action: onOpen)
+        Divider()
+        Button("Copy Task Text") { copy(item.description) }
+        Button("Copy Task Line") { copy(task.markdownLine) }
+        Divider()
+        Button("Show Note in Finder", action: onShowInFinder)
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     /// The note's name (query results) or the task's tags (tasks from the tab's own note). The

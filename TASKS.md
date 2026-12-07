@@ -54,7 +54,7 @@ on in parallel.
    overdue / due-today count next to the menu-bar icon (counts open tasks across the whole vault).
 7. **Keyboard control.** ↑/↓ to move, ↩ to open in Obsidian, ⌘1–9 to switch tabs, ⌘F to filter,
    ⌘R to refresh, ⌘, for Settings.
-8. **Right-click menu on a task.** Open in Obsidian, copy task text.
+8. ✅ **Right-click menu on a task.** Open in Obsidian, copy task text.
 9. **App icon** (must not use Obsidian's logo).
 10. **UI issues found in the E2E run (2026-12-07):**
     - ✅ When a description is long, the file-name column is squeezed to "2…d". Truncate the

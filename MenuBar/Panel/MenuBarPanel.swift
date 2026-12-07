@@ -147,6 +147,11 @@ struct MenuBarPanel: View {
         }
     }
 
+    private func showInFinder(_ path: String) {
+        let note = URL(fileURLWithPath: model.vaultPath).appendingPathComponent(path)
+        NSWorkspace.shared.activateFileViewerSelecting([note])
+    }
+
     // MARK: - Content
 
     @ViewBuilder
@@ -209,9 +214,11 @@ struct MenuBarPanel: View {
                 .font(level <= 1 ? .title3.bold() : .headline)
                 .padding(.top, 4)
         case .literalTask(let task):
-            TaskRow(task: task, showsSource: false, indentsByNesting: true, now: model.now) {
-                openInObsidian(task.path)
-            }
+            TaskRow(
+                task: task, showsSource: false, indentsByNesting: true, now: model.now,
+                onOpen: { openInObsidian(task.path) },
+                onShowInFinder: { showInFinder(task.path) }
+            )
         case .group(let name, let tasks):
             VStack(alignment: .leading, spacing: 6) {
                 if !name.isEmpty {
@@ -221,9 +228,11 @@ struct MenuBarPanel: View {
                         .padding(.leading, 2)
                 }
                 ForEach(tasks) { indexed in
-                    TaskRow(task: indexed, showsSource: true, now: model.now) {
-                        openInObsidian(indexed.path)
-                    }
+                    TaskRow(
+                        task: indexed, showsSource: true, now: model.now,
+                        onOpen: { openInObsidian(indexed.path) },
+                        onShowInFinder: { showInFinder(indexed.path) }
+                    )
                 }
             }
         case .headingNotFound(let heading, let file):
