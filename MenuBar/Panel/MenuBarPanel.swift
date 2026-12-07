@@ -19,6 +19,8 @@ struct MenuBarPanel: View {
             footer
         }
         .frame(width: model.windowSize.width, height: model.windowSize.height)
+        .onAppear { model.panelVisibilityChanged(isOpen: true) }
+        .onDisappear { model.panelVisibilityChanged(isOpen: false) }
         .animation(.easeInOut(duration: 0.15), value: model.windowSize)
     }
 

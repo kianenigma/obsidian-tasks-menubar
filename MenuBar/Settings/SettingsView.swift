@@ -46,6 +46,31 @@ struct GeneralSettings: View {
                     .foregroundStyle(.secondary)
             }
 
+            if !model.vaultPath.isEmpty {
+                Section("Refreshing") {
+                    LabeledContent {
+                        Button("Refresh Now") { model.refresh() }
+                            .disabled(model.isScanning)
+                    } label: {
+                        if model.isWatching {
+                            Text("Updates automatically when notes change")
+                            Text("Edits made in Obsidian show up about a second after they're saved. There's no polling interval: the app is told when a file changes.")
+                        } else {
+                            Text("Not watching for changes")
+                            Text("macOS couldn't watch this folder. Use Refresh in the panel to pick up edits.")
+                        }
+                    }
+                    LabeledContent("Last updated") {
+                        if let lastRefresh = model.lastRefresh {
+                            Text(lastRefresh, format: .dateTime.hour().minute().second())
+                                .monospacedDigit()
+                        } else {
+                            Text(model.isScanning ? "Scanning…" : "Never")
+                        }
+                    }
+                }
+            }
+
             Section("Startup") {
                 Toggle("Launch at login", isOn: Binding(
                     get: { loginItem.isOn },
