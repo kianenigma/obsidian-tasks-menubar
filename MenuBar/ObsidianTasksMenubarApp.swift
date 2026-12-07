@@ -16,5 +16,9 @@ struct ObsidianTasksMenubarApp: App {
             Image(systemName: "checklist")
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView(model: model)
+        }
     }
 }

@@ -4,21 +4,17 @@ import VaultKit
 
 struct MenuBarPanel: View {
     @ObservedObject var model: MenuBarModel
-    @State private var showingSettings = false
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showingSettings {
-                SettingsPane(model: model, showingSettings: $showingSettings)
+            if model.vaultPath.isEmpty {
+                simpleHeader
             } else {
-                if model.vaultPath.isEmpty {
-                    simpleHeader
-                } else {
-                    tabBar
-                }
-                Divider()
-                content
+                tabBar
             }
+            Divider()
+            content
             Divider()
             footer
         }
@@ -96,7 +92,7 @@ struct MenuBarPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Choose Vault…") { NativePanel.chooseFolder { model.setVault($0) } }
                     .buttonStyle(.borderedProminent)
-                Button("Open Settings") { showingSettings = true }
+                Button("Open Settings") { SettingsWindow.open(openSettings) }
                     .buttonStyle(.borderless)
                     .font(.caption)
             }
@@ -186,10 +182,11 @@ struct MenuBarPanel: View {
             Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
             Spacer()
             Button {
-                showingSettings.toggle()
+                SettingsWindow.open(openSettings)
             } label: {
-                Label(showingSettings ? "Done" : "Settings", systemImage: showingSettings ? "checkmark.circle" : "gearshape")
+                Label("Settings", systemImage: "gearshape")
             }
+            .keyboardShortcut(",", modifiers: .command)
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
         }
