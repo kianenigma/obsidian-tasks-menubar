@@ -1,0 +1,110 @@
+import SwiftUI
+import VaultKit
+
+/// The app's Settings window (⌘, or the gear in the panel). The menu-bar panel only shows tasks.
+struct SettingsView: View {
+    @ObservedObject var model: MenuBarModel
+    @StateObject private var loginItem = LoginItem()
+
+    var body: some View {
+        TabView {
+            GeneralSettings(model: model, loginItem: loginItem)
+                .tabItem { Label("General", systemImage: "gearshape") }
+            TabsSettings(model: model)
+                .tabItem { Label("Tabs", systemImage: "rectangle.stack") }
+            QueriesSettings(model: model)
+                .tabItem { Label("Queries", systemImage: "curlybraces") }
+        }
+        .frame(width: 620, height: 500)
+    }
+}
+
+// MARK: - General
+
+struct GeneralSettings: View {
+    @ObservedObject var model: MenuBarModel
+    @ObservedObject var loginItem: LoginItem
+
+    var body: some View {
+        Form {
+            Section("Vault") {
+                LabeledContent("Folder") {
+                    HStack {
+                        Text(model.vaultPath.isEmpty ? "None selected" : model.vaultPath)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .foregroundStyle(model.vaultPath.isEmpty ? Color.secondary : Color.primary)
+                            .help(model.vaultPath)
+                        Button(model.vaultPath.isEmpty ? "Choose…" : "Change…") {
+                            NativePanel.chooseFolder { model.setVault($0) }
+                        }
+                    }
+                }
+                DetectionBadges(validation: model.validation)
+                Text("Changing the vault replaces all tabs.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Startup") {
+                Toggle("Launch at login", isOn: Binding(
+                    get: { loginItem.isOn },
+                    set: { loginItem.setEnabled($0) }
+                ))
+                if loginItem.needsApproval {
+                    HStack {
+                        Text("Waiting for your approval in System Settings → General → Login Items.")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Button("Open Login Items") { loginItem.openSystemSettings() }
+                            .controlSize(.small)
+                    }
+                }
+                if let error = loginItem.lastError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                if !loginItem.isInApplicationsFolder {
+                    Text("Move the app to the Applications folder first: a login item points at this copy of the app and stops working if it moves.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Window") {
+                Picker("Panel size", selection: Binding(
+                    get: { model.windowSize },
+                    set: { model.setWindowSize($0) }
+                )) {
+                    ForEach(WindowSizePreset.allCases) { size in
+                        Text(size.label).tag(size)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { loginItem.refresh() }
+    }
+}
+
+// MARK: - Queries
+
+struct QueriesSettings: View {
+    @ObservedObject var model: MenuBarModel
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Allow JavaScript in queries", isOn: Binding(
+                    get: { model.allowJavaScriptQueries },
+                    set: { model.setAllowJavaScriptQueries($0) }
+                ))
+                Text("Needed for \"filter by function\", \"sort by function\" and \"group by function\". These run JavaScript written in your notes, so only turn this on if you trust the vault. Same as the Tasks plugin's own setting; off by default, and switched off again when you change the vault.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

@@ -37,8 +37,11 @@ Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from 
 ## Using it
 
 1. Click the checklist icon in the menu bar, then **Choose Vault…** and pick your vault folder.
-2. Open **Settings** (gear). For each tab, pick a **note** (type to search) and, optionally, a **heading**.
-3. Use **Add Tab** for more views. Click a tab to switch to it.
+2. Open **Settings** (the gear in the panel, or ⌘,). Under **Tabs**, pick a **note** for each tab (type to search) and, optionally, a **heading**.
+3. Use **+** under the tab list for more views. Click a tab in the panel to switch to it.
+4. Under **General**, turn on **Launch at login** to start the app with your Mac. Move the app to Applications first: the login item points at the copy you turn it on from. You can also change it in System Settings → General → Login Items.
+
+While the Settings window is open the app shows a Dock icon, so the window can come to the front; it goes away when you close Settings.
 
 If your vault is in iCloud Drive, macOS may ask once whether the app can read it. Allow it.
 
