@@ -1,0 +1,92 @@
+name: Release
+
+# Push a tag like v0.2.0 to build the app and publish it as a GitHub Release (see README →
+# Releasing). On pull requests that touch packaging, the same build runs without publishing and
+# the zip/DMG are kept as a workflow artifact, so the release path is tested before a tag needs it.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - Tools/package.sh
+      - project.yml
+      - MenuBar/Info.plist
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The build number is the commit count (Tools/package.sh).
+          fetch-depth: 0
+
+      - name: Version from the tag
+        id: version
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            tag=$GITHUB_REF_NAME
+            # v1.2.3 → 1.2.3; v1.2.3-beta.1 → 1.2.3, published as a pre-release.
+            version=${tag#v}
+            version=${version%%-*}
+            if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag $tag isn't vMAJOR.MINOR.PATCH (optionally with a -suffix)"
+              exit 1
+            fi
+            prerelease=$([[ $tag == *-* ]] && echo true || echo false)
+          else
+            version=0.0.0
+            prerelease=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Version $version (pre-release: $prerelease)"
+
+      - name: Show toolchain
+        run: xcodebuild -version && swift --version
+
+      - name: VaultKit tests
+        working-directory: VaultKit
+        run: swift test
+
+      - name: Compare with the recorded Tasks plugin output
+        run: Tools/compare/snapshots.sh check
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build and package
+        run: Tools/package.sh "${{ steps.version.outputs.version }}"
+
+      - name: Keep the build (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-tasks-menubar
+          path: dist/
+          retention-days: 7
+
+      - name: Publish the GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          files=(dist/obsidian-tasks-menubar.zip dist/obsidian-tasks-menubar.dmg dist/SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-running the workflow for a tag replaces the files and keeps the notes.
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            flags=(--verify-tag --generate-notes --title "$TAG")
+            [[ $PRERELEASE == true ]] && flags+=(--prerelease)
+            gh release create "$TAG" "${files[@]}" "${flags[@]}"
+          fi

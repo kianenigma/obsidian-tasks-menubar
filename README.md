@@ -30,13 +30,21 @@ The app bundles the query engine from the [Tasks plugin's source](https://github
 
 Requires **macOS 14 (Sonoma) or later**.
 
-Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from source (below).
+1. Download the latest release from the [Releases page](../../releases/latest): either
+   `obsidian-tasks-menubar.dmg` (open it and drag the app onto **Applications**) or
+   `obsidian-tasks-menubar.zip` (unzip it and move **Obsidian Tasks Menubar** to **Applications**).
+   It runs natively on Apple silicon and Intel Macs.
+2. Open the app. macOS blocks it the first time (see below); allow it once and it opens normally from then on.
 
-> **About the security warning.** Obsidian Tasks Menubar is free and open source, and isn't signed with a paid Apple Developer ID, so macOS will block it the first time you open it. To allow it, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about the app. Or run once in a terminal:
+> **About the security warning.** Obsidian Tasks Menubar is free and open source, and isn't signed with a paid Apple Developer ID, so macOS will block it the first time you open it ("Apple could not verify…"). Click **Done**, then open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about the app. Or run once in a terminal:
 >
 > ```sh
 > xattr -dr com.apple.quarantine "/Applications/Obsidian Tasks Menubar.app"
 > ```
+>
+> Each release is signed separately, so after an update macOS may ask again whether the app can read your vault (for example in iCloud Drive).
+
+To update, download the new release and replace the app in Applications. Or build from source (below).
 
 ## Using it
 
@@ -76,7 +84,7 @@ You need:
 just run          # build and launch (uses your real settings)
 just run-sample   # build and launch against ./SampleVault, with separate throwaway settings
 just test         # run the VaultKit test suite
-just package      # build a Release .app and zip it into dist/
+just package      # build a universal Release .app into dist/ as a zip and a DMG
 just engine       # rebuild the bundled Tasks query engine (needs Node; see TasksEngine/)
 ```
 
@@ -120,6 +128,25 @@ Add a query to the snapshots by adding a `## Title` + ```` ```tasks ```` block t
 
 The `.xcodeproj` is generated from `project.yml` and isn't committed; `just build` regenerates it.
 
+## Releasing
+
+Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) when a `v*` tag is pushed:
+
+1. Make sure `master` is green and has everything for the release.
+2. Tag it and push the tag:
+
+   ```sh
+   git checkout master && git pull
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+3. The workflow runs the tests, builds a universal (Apple silicon + Intel), ad-hoc signed app with `Tools/package.sh`, and publishes a GitHub Release with `obsidian-tasks-menubar.zip`, `obsidian-tasks-menubar.dmg`, `SHA256SUMS.txt` and notes generated from the merged pull requests. Edit the notes on GitHub afterwards if you like.
+
+The version (`CFBundleShortVersionString`) comes from the tag, so there is no version to bump in `project.yml`; the build number (`CFBundleVersion`) is the number of commits. A tag with a suffix, like `v0.2.0-beta.1`, is published as a pre-release with version `0.2.0`. Running the workflow again for the same tag replaces the files and keeps the notes.
+
+`just package 0.2.0` builds the same files locally. Pull requests that change the packaging (the workflow, `Tools/package.sh`, `project.yml`, `Info.plist`) run the same build without publishing and keep the files as a workflow artifact for a week.
+
 ## Project layout
 
 ```
@@ -132,6 +159,7 @@ SampleVault/   A small vault with edge cases, used by `just run-sample` and for 
 TestVault/     Fixture vault, opened in Obsidian, for comparing results against the real Tasks plugin
 Tools/compare/ The comparison tools (`just compare`, `just snapshot`, `just check-snapshots`)
 Design/        The app icon's source (AppIcon.svg); `just icon` renders it into MenuBar/Assets.xcassets
+Tools/package.sh  Builds the release zip and DMG (`just package`, and the release workflow)
 docs/          Design notes and research
 ```
 
