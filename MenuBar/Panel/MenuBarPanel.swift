@@ -31,7 +31,7 @@ struct MenuBarPanel: View {
     private var simpleHeader: some View {
         HStack(spacing: 8) {
             Image(systemName: "checklist").foregroundStyle(.tint)
-            Text("Taskbar for Obsidian").font(.headline)
+            Text("Obsidian Tasks Menubar").font(.headline)
             Spacer()
         }
         .padding(.horizontal, 14)
@@ -88,7 +88,7 @@ struct MenuBarPanel: View {
                 Image(systemName: "checklist")
                     .font(.largeTitle)
                     .foregroundStyle(.tint)
-                Text("Welcome to Taskbar").font(.headline)
+                Text("Welcome to Obsidian Tasks Menubar").font(.headline)
                 Text("Glance at your tasks from the menu bar. Start by choosing the folder with your notes — any folder works, Obsidian or not. You can fine-tune tabs anytime in Settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -131,7 +131,7 @@ struct MenuBarPanel: View {
         }
     }
 
-    private static let topAnchor = "taskbar.tasklist.top"
+    private static let topAnchor = "menubar.tasklist.top"
 
     @ViewBuilder
     private func row(for item: TaskListItem) -> some View {

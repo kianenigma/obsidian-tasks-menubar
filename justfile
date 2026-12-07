@@ -1,11 +1,11 @@
 # Build with the full Xcode toolchain even when `xcode-select` points at the Command Line Tools.
 export DEVELOPER_DIR := env_var_or_default("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
 
-project := "Taskbar.xcodeproj"
-scheme := "Taskbar"
+project := "obsidian-tasks-menubar.xcodeproj"
+scheme := "obsidian-tasks-menubar"
 derived := "build/DerivedData"
-app := derived + "/Build/Products/Debug/Taskbar for Obsidian.app"
-release_app := derived + "/Build/Products/Release/Taskbar for Obsidian.app"
+app := derived + "/Build/Products/Debug/Obsidian Tasks Menubar.app"
+release_app := derived + "/Build/Products/Release/Obsidian Tasks Menubar.app"
 
 # List available recipes
 default:
@@ -21,18 +21,18 @@ build: gen
 
 # Build and launch the app against your real vault/config
 run: build
-    killall "Taskbar for Obsidian" 2>/dev/null || true
+    killall "Obsidian Tasks Menubar" 2>/dev/null || true
     open "{{app}}"
 
 # Build and launch against the bundled sample vault with ISOLATED preferences (your real config is never touched)
 run-sample: build
-    killall "Taskbar for Obsidian" 2>/dev/null || true
-    TASKBAR_DEV_VAULT="{{justfile_directory()}}/SampleVault" "{{app}}/Contents/MacOS/Taskbar for Obsidian" &
-    @echo "Launched against SampleVault (dev prefs: io.github.kianenigma.taskbar.dev)."
+    killall "Obsidian Tasks Menubar" 2>/dev/null || true
+    open -n --env MENUBAR_DEV_VAULT="{{justfile_directory()}}/SampleVault" "{{app}}"
+    @echo "Launched against SampleVault (dev prefs: io.github.kianenigma.obsidian-tasks-menubar.dev)."
 
 # Wipe the isolated dev preferences used by run-sample
 reset-sample:
-    defaults delete io.github.kianenigma.taskbar.dev 2>/dev/null || true
+    defaults delete io.github.kianenigma.obsidian-tasks-menubar.dev 2>/dev/null || true
     @echo "Dev preferences cleared."
 
 # Run the VaultKit test suite
@@ -43,6 +43,6 @@ test:
 package: gen
     xcodebuild -project {{project}} -scheme {{scheme}} -configuration Release -destination 'platform=macOS' -derivedDataPath {{derived}} build
     mkdir -p dist
-    rm -f "dist/Taskbar-for-Obsidian.zip"
-    ditto -c -k --keepParent "{{release_app}}" "dist/Taskbar-for-Obsidian.zip"
-    @echo "dist/Taskbar-for-Obsidian.zip"
+    rm -f "dist/obsidian-tasks-menubar.zip"
+    ditto -c -k --keepParent "{{release_app}}" "dist/obsidian-tasks-menubar.zip"
+    @echo "dist/obsidian-tasks-menubar.zip"

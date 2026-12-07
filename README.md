@@ -1,4 +1,4 @@
-# Taskbar for Obsidian
+# Obsidian Tasks Menubar
 
 A small macOS menu-bar app that shows the tasks in your [Obsidian](https://obsidian.md) vault, so you can see what's on your plate **without opening Obsidian**.
 
@@ -10,10 +10,10 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 
 - **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, due date, tags.
 - **Tabs.** Each tab shows one note, optionally limited to one heading. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
-- **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and Taskbar runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
-- **Honest about gaps.** Query lines Taskbar can't run yet are shown as "Not applied" instead of being silently ignored, so the results are never quietly wrong.
+- **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
+- **Honest about gaps.** Query lines the app can't run yet are shown as "Not applied" instead of being silently ignored, so the results are never quietly wrong.
 - **Click to open.** Clicking a task opens its note in Obsidian.
-- **Read-only.** Taskbar never writes to your vault.
+- **Read-only.** It never writes to your vault.
 - **Private.** No network access, no analytics. Everything stays on your Mac.
 
 ### Supported query syntax
@@ -36,10 +36,10 @@ Requires **macOS 14 (Sonoma) or later**.
 
 Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from source (below).
 
-> **About the security warning.** Taskbar is free and open source, and isn't signed with a paid Apple Developer ID, so macOS will block it the first time you open it. To allow it, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the Taskbar message. Or run once in a terminal:
+> **About the security warning.** Obsidian Tasks Menubar is free and open source, and isn't signed with a paid Apple Developer ID, so macOS will block it the first time you open it. To allow it, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about the app. Or run once in a terminal:
 >
 > ```sh
-> xattr -dr com.apple.quarantine "/Applications/Taskbar for Obsidian.app"
+> xattr -dr com.apple.quarantine "/Applications/Obsidian Tasks Menubar.app"
 > ```
 
 ## Using it
@@ -48,7 +48,7 @@ Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from 
 2. Open **Settings** (gear). For each tab, pick a **note** (type to search) and, optionally, a **heading**.
 3. Use **Add Tab** for more views. Click a tab to switch to it.
 
-If your vault is in iCloud Drive, macOS may ask once whether Taskbar can read it. Allow it.
+If your vault is in iCloud Drive, macOS may ask once whether the app can read it. Allow it.
 
 ## Build from source
 

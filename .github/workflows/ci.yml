@@ -30,6 +30,6 @@ jobs:
 
       - name: Build app
         run: >
-          xcodebuild -project Taskbar.xcodeproj -scheme Taskbar
+          xcodebuild -project obsidian-tasks-menubar.xcodeproj -scheme obsidian-tasks-menubar
           -configuration Debug -destination 'platform=macOS'
           -derivedDataPath build/DerivedData build

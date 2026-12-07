@@ -219,7 +219,7 @@ struct SettingsPane: View {
 
     private func runExport() {
         actionError = nil
-        NativePanel.saveJSON(named: "taskbar-tabs.json") { url in
+        NativePanel.saveJSON(named: "obsidian-tasks-menubar-tabs.json") { url in
             do {
                 try model.exportData().write(to: url)
             } catch {

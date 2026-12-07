@@ -3,10 +3,10 @@
 Decisions (2026-12-07):
 
 - **Mac menu-bar app only.** The iOS app + widget are shelved; their code is at the `ios-prototype` tag.
-- **Read-only for v1.** Taskbar never writes to the vault. Completing / adding tasks comes later.
+- **Read-only for v1.** The app never writes to the vault. Completing / adding tasks comes later.
 - **Free, open source (MIT), no Apple Developer account.** Releases are ad-hoc signed and not
   notarized; users allow the app once in System Settings → Privacy & Security.
-- **Name:** Taskbar for Obsidian. Bundle ID `io.github.kianenigma.taskbar`.
+- **Name:** Obsidian Tasks Menubar. Bundle ID `io.github.kianenigma.obsidian-tasks-menubar`.
 - Obsidian **Bases** stays out of scope (closed source, no engine to reuse — see `docs/major-items-research.md`).
 
 Each item below becomes a GitHub issue. Items within a phase are independent and can be worked
@@ -15,7 +15,7 @@ on in parallel.
 ## Phase 0 — groundwork ✅
 
 - Remove the iOS app, widget and iOS-only VaultKit code; tag `ios-prototype`.
-- Rename to Taskbar for Obsidian; new bundle ID with a one-time migration of old settings.
+- Rename to Obsidian Tasks Menubar; new bundle ID with a one-time migration of old settings.
 - Split the panel UI into separate files (`MenuBar/Panel`, `MenuBar/Settings`, `MenuBar/Support`).
 - README, MIT license, CI (VaultKit tests + app build on every push/PR).
 
