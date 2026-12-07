@@ -14,10 +14,12 @@ import VaultKit
 /// | ⌘,         | Settings                                             |
 /// | Esc        | Clear the filter, then hide it, then close the panel |
 ///
-/// The panel is a `MenuBarExtra` window of an accessory app, which doesn't become active when the
-/// panel opens: typed keys kept going to the app in front (e.g. Obsidian). So opening the panel
-/// activates the app and makes the panel the key window, and a local key monitor handles the
-/// shortcuts while it's open. A local monitor needs no Accessibility permission.
+/// The panel is a `MenuBarExtra` window of an accessory app; typed keys used to go to the app in
+/// front (e.g. Obsidian). Opening the panel now makes it the key window. It's a non-activating
+/// panel, so it gets the keys while the app in front stays active, and that app has the keyboard
+/// back as soon as the panel closes. (Activating this app instead would leave it active, with no
+/// window, after the panel closes.) A local key monitor handles the shortcuts while the panel is
+/// open; it needs no Accessibility permission.
 @MainActor
 final class PanelKeyboard: ObservableObject {
     /// Index into `rows` of the highlighted task, if any.
@@ -56,7 +58,6 @@ final class PanelKeyboard: ObservableObject {
                 return MainActor.assumeIsolated { self.handle(event) } ? nil : event
             }
         }
-        NSApp.activate(ignoringOtherApps: true)
         // The window may not be on screen yet when the panel's view appears.
         DispatchQueue.main.async {
             Self.panelWindow?.makeKeyAndOrderFront(nil)
