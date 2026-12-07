@@ -9,8 +9,8 @@ Decisions (2026-12-07):
 - **Name:** Obsidian Tasks Menubar. Bundle ID `io.github.kianenigma.obsidian-tasks-menubar`.
 - Obsidian **Bases** stays out of scope (closed source, no engine to reuse — see `docs/major-items-research.md`).
 
-Each item below becomes a GitHub issue. Items within a phase are independent and can be worked
-on in parallel.
+Each item has a GitHub issue (number in brackets). Items within a phase are independent and can
+be worked on in parallel.
 
 ## Phase 0 — groundwork ✅
 
@@ -26,22 +26,24 @@ on in parallel.
 
 ## Phase 1 — core
 
-1. **Auto-refresh.** Watch the vault for file changes (FSEvents), re-parse only changed files, and
+- **Onboarding** (#4): a one-time explanation of how the app works, re-openable from Settings.
+
+1. **Auto-refresh** (#6, also covers #3). Watch the vault for file changes (FSEvents), re-parse only changed files, and
    refresh when the panel opens. Today the app scans only on launch, on vault change and on the
    Refresh button.
-2. **Settings window.** Move settings out of the panel into a standard macOS Settings window
+2. **Settings window** (#7). Move settings out of the panel into a standard macOS Settings window
    (vault, tabs, panel size). Add **Launch at login** (`SMAppService`).
-3. **Query tabs + starter tabs.** A tab can hold a Tasks query directly instead of pointing at a
+3. **Query tabs + starter tabs** (#8; first run ties in with onboarding, #4). A tab can hold a Tasks query directly instead of pointing at a
    note. Ship ready-made *Today*, *Overdue* and *Next 7 days* tabs so a new user sees something
    useful without building a dashboard note first.
-4. ✅ **Full query support via the Tasks plugin's own engine.** Instead of extending a Swift
+4. ✅ **Full query support via the Tasks plugin's own engine** (#5). Instead of extending a Swift
    reimplementation, the plugin's query code (MIT, git submodule at `TasksEngine/upstream`) is
    bundled with esbuild and run in JavaScriptCore. Every query feature works, including boolean
    filters, relative dates, regex, `happens` and the default urgency sort. Note frontmatter and
    inline tags are passed in; queries run off the main thread. JavaScript queries
    (`… by function`) are off unless the user enables **Allow JavaScript in queries**, matching
    Tasks 8.x. The Swift query engine was deleted.
-5. **Compare against the real Tasks plugin in CI.** `just compare` diffs the app against the plugin
+5. **Compare against the real Tasks plugin in CI** (#9). `just compare` diffs the app against the plugin
    running inside Obsidian (via the Obsidian CLI), using `TestVault/`. On 2026-12-07 (Tasks 8.7.0)
    `Compare.md`, `Dashboard.md` and `Advanced.md` matched. Now that the engine is the plugin's own
    code, what's left to check is the Swift side (finding task lines, frontmatter, tags) and the
@@ -50,13 +52,13 @@ on in parallel.
 
 ## Phase 2 — polish
 
-6. **Readable dates.** "Today", "Tomorrow", "3d overdue"; overdue in red; optional
+6. **Readable dates** (#10). "Today", "Tomorrow", "3d overdue"; overdue in red; optional
    overdue / due-today count next to the menu-bar icon.
-7. **Keyboard control.** ↑/↓ to move, ↩ to open in Obsidian, ⌘1–9 to switch tabs, ⌘F to filter,
+7. **Keyboard control** (#11). ↑/↓ to move, ↩ to open in Obsidian, ⌘1–9 to switch tabs, ⌘F to filter,
    ⌘R to refresh, ⌘, for Settings.
-8. **Right-click menu on a task.** Open in Obsidian, copy task text.
-9. **App icon** (must not use Obsidian's logo).
-10. **UI issues found in the E2E run (2026-12-07):**
+8. **Right-click menu on a task** (#12). Open in Obsidian, copy task text.
+9. **App icon** (#13; must not use Obsidian's logo).
+10. **UI issues found in the E2E run (2026-12-07)** (#14):
     - When a description is long, the file-name column is squeezed to "2…d". Truncate the
       description first and give the file name a minimum width.
     - Tabs that don't fit are cut off ("Bad…") with no hint that the bar scrolls, and the selected
@@ -73,12 +75,12 @@ on in parallel.
 
 ## Phase 3 — release
 
-10. **Release workflow.** On a `v*` tag, GitHub Actions builds the Release app, zips it (and/or a
+11. **Release workflow** (#15). On a `v*` tag, GitHub Actions builds the Release app, zips it (and/or a
     DMG) and attaches it to a GitHub Release. README install steps cover the Gatekeeper prompt.
-11. **Update check.** On launch, check GitHub Releases for a newer version and offer a link.
+12. **Update check** (#16). On launch, check GitHub Releases for a newer version and offer a link.
     (No Sparkle for v1.)
-12. **Homebrew tap** (own tap; the official cask repo won't take apps that fail Gatekeeper).
-13. **Announce** on the Obsidian forum and r/ObsidianMD.
+13. **Homebrew tap** (#17; own tap; the official cask repo won't take apps that fail Gatekeeper).
+14. **Announce** (no issue) on the Obsidian forum and r/ObsidianMD.
 
 Known release caveat: ad-hoc signatures differ between builds, so macOS may ask again for
 iCloud Drive / folder access after each update.
@@ -86,7 +88,7 @@ iCloud Drive / folder access after each update.
 ## Later (after v1)
 
 - Complete tasks from the panel (incl. 🔁 recurrence, done date), with undo.
-- Quick add: capture field + global hotkey, writing to a chosen inbox note/heading.
+- Quick add (#1): capture field + global hotkey, writing to a chosen inbox note/heading.
 - Shortcuts / Spotlight actions ("What's due today", "Add task").
 - Due-date notifications.
 - Multiple vaults.
