@@ -1,30 +1,50 @@
-# Obsidian Tasks Menubar
+<p align="center">
+  <img src="MenuBar/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="128" alt="App icon">
+</p>
 
-A small macOS menu-bar app that shows the tasks in your [Obsidian](https://obsidian.md) vault, so you can see what's on your plate **without opening Obsidian**.
+<h1 align="center">Obsidian Tasks Menubar</h1>
 
-It reads your vault's markdown files directly: no server, no account, no Obsidian plugin to install. It understands the [Obsidian Tasks plugin](https://publish.obsidian.md/tasks/) format (`📅` due, `⏫` priority, `🔁` recurrence, `#tags`, …) and runs ```` ```tasks ```` query blocks with **the Tasks plugin's own query engine**, bundled into the app, so results match what Obsidian shows.
+<p align="center">
+  Your <a href="https://obsidian.md">Obsidian</a> tasks in the macOS menu bar.<br>
+  See what's on your plate <b>without opening Obsidian</b>.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/kianenigma/obsidian-tasks-menubar?include_prereleases&label=download&color=7c3aed" alt="Latest release"></a>
+  <a href="../../actions/workflows/ci.yml"><img src="https://github.com/kianenigma/obsidian-tasks-menubar/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-555" alt="Universal app">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>Download</b></a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#build-from-source">Build from source</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/panel.png" width="480" alt="The task panel: a Dashboard tab with overdue tasks in red, today's tasks, and what's next">
+</p>
+
+It reads your vault's markdown files directly: no server, no account, no Obsidian plugin to install. It understands the [Obsidian Tasks plugin](https://publish.obsidian.md/tasks/) format (`📅` due, `⏫` priority, `🔁` recurrence, `#tags`, …) and runs ```` ```tasks ```` query blocks with **the Tasks plugin's own query engine**, bundled into the app, so results match what Obsidian shows. It's read-only and private: it never changes your notes, and nothing leaves your Mac.
 
 > Not affiliated with or endorsed by Obsidian. "Obsidian" is a trademark of Dynalist Inc.
 
-## Features
+## How it works
 
-- **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, dates, tags.
-- **Readable dates.** "Today", "Tomorrow", "Friday", "3 days overdue". Overdue tasks are red and tasks due today stand out; dates move on at midnight by themselves.
-- **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon.
-- **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
-- **Useful from the start.** A welcome guide on first launch explains the app and helps you pick your vault and add your dashboard or to-do note as a tab. A new install (and every newly chosen vault) also starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
-- **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
-- **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
-- **Always current.** The app watches your vault, so edits made in Obsidian show up in the panel within a second or two of being saved. **Refresh** still rescans everything.
-- **Click to open.** Clicking a task opens its note in Obsidian. Right-click a task to copy its text or its markdown line, or to show its note in Finder.
-- **Read-only.** It never writes to your vault.
-- **Private.** No network access, no analytics. Everything stays on your Mac.
+You already keep tasks in Obsidian: checkboxes in your notes (`- [ ] Call Sam 📅 2026-12-08`), and perhaps a dashboard note full of ```` ```tasks ```` queries. The app turns them into **tabs** in a panel under its menu-bar icon. A tab shows either:
 
-### How queries run
+- **a note**: its tasks as written, plus the results of its ```` ```tasks ```` blocks, like a dashboard. Optionally just the part under one **heading**.
+- **a query**: a Tasks query run over the whole vault, no note needed. You start with three: *Today*, *Overdue* and *Next 7 days*.
 
-The app bundles the query engine from the [Tasks plugin's source](https://github.com/obsidian-tasks-group/obsidian-tasks) (MIT, currently 8.7.0) and runs it in JavaScriptCore, the JavaScript engine built into macOS. The app finds the task lines and each note's frontmatter and tags; the plugin's own code parses the tasks and does all filtering, sorting and grouping. An invalid query shows the plugin's error message, like in Obsidian. See [`TasksEngine/`](TasksEngine/README.md).
+The first time you open the app, a short **welcome guide** walks you through this and sets it up with you: it explains the idea, you choose your vault, add your dashboard or to-do note (or one heading of it) as a tab, and pick the keyboard shortcut and launch at login. Every step can be skipped, and you can see it again any time from **Settings → General → Show Welcome Guide**.
 
-**JavaScript in queries.** `filter by function`, `sort by function` and `group by function` run JavaScript written in your notes. Like the Tasks plugin (since 8.0), the app refuses them unless you turn on **Settings → Queries → Allow JavaScript in queries**. Only turn it on for vaults whose notes you trust. Without it, such a query shows the plugin's "JavaScript is disabled" error.
+<p align="center">
+  <img src="docs/images/welcome-guide.png" width="640" alt="The welcome guide: a note with tasks and a dashboard with a tasks query become tabs in the panel">
+</p>
 
 ## Install
 
@@ -46,11 +66,29 @@ Requires **macOS 14 (Sonoma) or later**.
 
 To update, download the new release and replace the app in Applications. Or build from source (below).
 
+## Features
+
+- **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, dates, tags.
+- **Readable dates.** "Today", "Tomorrow", "Friday", "3 days overdue". Overdue tasks are red and tasks due today stand out; dates move on at midnight by themselves.
+- **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon.
+- **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
+- **Useful from the start.** A [welcome guide](#how-it-works) on first launch explains the app and helps you pick your vault and add your dashboard or to-do note as a tab. A new install (and every newly chosen vault) also starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
+- **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
+- **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
+- **Always current.** The app watches your vault, so edits made in Obsidian show up in the panel within a second or two of being saved. **Refresh** still rescans everything.
+- **Click to open.** Clicking a task opens its note in Obsidian. Right-click a task to copy its text or its markdown line, or to show its note in Finder.
+- **Read-only.** It never writes to your vault.
+- **Private.** No network access, no analytics. Everything stays on your Mac.
+
+### How queries run
+
+The app bundles the query engine from the [Tasks plugin's source](https://github.com/obsidian-tasks-group/obsidian-tasks) (MIT, currently 8.7.0) and runs it in JavaScriptCore, the JavaScript engine built into macOS. The app finds the task lines and each note's frontmatter and tags; the plugin's own code parses the tasks and does all filtering, sorting and grouping. An invalid query shows the plugin's error message, like in Obsidian. See [`TasksEngine/`](TasksEngine/README.md).
+
+**JavaScript in queries.** `filter by function`, `sort by function` and `group by function` run JavaScript written in your notes. Like the Tasks plugin (since 8.0), the app refuses them unless you turn on **Settings → Queries → Allow JavaScript in queries**. Only turn it on for vaults whose notes you trust. Without it, such a query shows the plugin's "JavaScript is disabled" error.
+
 ## Using it
 
-The first time you open the app, a short **welcome guide** explains how it works and sets it up with you: choosing your vault, adding a note (or one heading of it) as a tab, the keyboard shortcut and launch at login. Every step can be skipped. See it again any time from **Settings → General → Show Welcome Guide**.
-
-To set it up by hand instead:
+The [welcome guide](#how-it-works) sets everything up on first launch. To do it by hand instead:
 
 1. Click the checklist icon in the menu bar, then **Choose Vault…** and pick your vault folder.
 2. It starts with the *Today*, *Overdue* and *Next 7 days* tabs. To change them or add more, open **Settings** (the gear in the panel, or ⌘,) → **Tabs**. A tab shows either **a note** (type to search; optionally limited to a **heading**) or **a query**, typed as you would inside a ```` ```tasks ```` block. An invalid query shows the plugin's error as you type.
@@ -164,7 +202,7 @@ TestVault/     Fixture vault, opened in Obsidian, for comparing results against 
 Tools/compare/ The comparison tools (`just compare`, `just snapshot`, `just check-snapshots`)
 Design/        The app icon's source (AppIcon.svg); `just icon` renders it into MenuBar/Assets.xcassets
 Tools/package.sh  Builds the release zip and DMG (`just package`, and the release workflow)
-docs/          Design notes and research
+docs/          Design notes, research, and the README screenshots (docs/images/)
 ```
 
 ## History
