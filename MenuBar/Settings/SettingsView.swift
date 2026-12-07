@@ -41,6 +41,16 @@ struct GeneralSettings: View {
                     }
                 }
                 DetectionBadges(validation: model.validation)
+                if model.isKnownToObsidian == false {
+                    Label {
+                        Text("Obsidian hasn't opened this folder as a vault, so clicking a task can't open its note there. In Obsidian, choose Open folder as vault and pick this folder (or the vault it's in).")
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                }
                 Text("Changing the vault replaces all tabs.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

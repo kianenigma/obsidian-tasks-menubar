@@ -74,7 +74,11 @@ struct MenuBarPanel: View {
     }
 
     private func openInObsidian(_ path: String) {
-        NSWorkspace.shared.open(model.obsidianURL(forFile: path))
+        if let url = model.obsidianURL(forFile: path) {
+            NSWorkspace.shared.open(url)
+        } else {
+            NotInObsidianAlert.show(vaultPath: model.vaultPath, note: path)
+        }
     }
 
     // MARK: - Content
