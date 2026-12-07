@@ -123,13 +123,16 @@ private enum Filter: Sendable {
     func matches(_ item: IndexedTask, reference: Date) -> Bool {
         let t = item.task
         switch self {
-        case .done(let want): return t.isDone == want
+        // Tasks-plugin semantics: `done` matches DONE and CANCELLED status types; `not done` matches
+        // TODO and IN_PROGRESS (and custom statuses, which default to TODO).
+        case .done(let want): return !t.isActionable == want
         case .hasDue(let want): return (t.dueDate != nil) == want
         case .hasScheduled(let want): return (t.scheduledDate != nil) == want
         case .hasStart(let want): return (t.startDate != nil) == want
         case .dueCompare(let cmp, let spec): return cmp.matches(t.dueDate, spec.date(reference: reference))
         case .scheduledCompare(let cmp, let spec): return cmp.matches(t.scheduledDate, spec.date(reference: reference))
-        case .startCompare(let cmp, let spec): return cmp.matches(t.startDate, spec.date(reference: reference))
+        // Tasks-plugin semantics: a task with no start date always matches a `starts` filter.
+        case .startCompare(let cmp, let spec): return t.startDate == nil || cmp.matches(t.startDate, spec.date(reference: reference))
         case .priorityNone(let want): return (t.priority == nil) == want
         case .priorityIs(let p): return t.priority == p
         case .priorityAbove(let p): return PriorityRank.of(t.priority) > PriorityRank.of(p)
@@ -311,13 +314,16 @@ private struct Sort: Sendable {
 
 private enum Group: Sendable {
     case due, scheduled, start, priority, path, folder, filename, heading, status
+    /// `group by function task.file.path` / `task.file.filename`: the raw values, `.md` included.
+    case rawPath, rawFilename
 
     static func parse(_ text: String) -> Group? {
         let lower = text.trimmingCharacters(in: .whitespaces).lowercased()
         if lower.hasPrefix("function") {
-            if lower.contains("file.path") { return .path }
+            if lower.contains("file.path") { return .rawPath }
             if lower.contains("file.folder") { return .folder }
-            if lower.contains("file.name") || lower.contains("filename") { return .filename }
+            if lower.contains("filenamewithoutextension") { return .filename }
+            if lower.contains("file.name") || lower.contains("filename") { return .rawFilename }
             return nil
         }
         switch lower {
@@ -351,13 +357,21 @@ private enum Group: Sendable {
         case .due: return dateLabel(task.task.dueDate, empty: "No due date")
         case .scheduled: return dateLabel(task.task.scheduledDate, empty: "No scheduled date")
         case .start: return dateLabel(task.task.startDate, empty: "No start date")
-        case .priority: return task.task.priority?.label ?? "None"
-        case .path: return task.path
-        case .folder: return task.folder
-        case .filename: return task.filename
+        case .priority: return "\(task.task.priority?.label ?? "Normal") priority"
+        // Like the Tasks plugin, path and filename groups drop the `.md` extension.
+        case .path: return Self.droppingMarkdownExtension(task.path)
+        case .folder: return task.folder == "/" ? "/" : task.folder + "/"
+        case .filename: return Self.droppingMarkdownExtension(task.filename)
+        case .rawPath: return task.path
+        case .rawFilename: return task.filename
         case .heading: return task.heading ?? "(no heading)"
-        case .status: return statusLabel(task.task.statusSymbol)
+        // The Tasks plugin groups by status *type* here: done + cancelled vs everything else.
+        case .status: return task.task.isActionable ? "Todo" : "Done"
         }
+    }
+
+    private static func droppingMarkdownExtension(_ name: String) -> String {
+        name.lowercased().hasSuffix(".md") ? String(name.dropLast(3)) : name
     }
 
     private func keyOrdering(_ lhs: String, _ rhs: String) -> Bool {
@@ -374,18 +388,9 @@ private enum Group: Sendable {
 
     private func dateLabel(_ date: Date?, empty: String) -> String {
         guard let date else { return empty }
-        return QueryDate.iso(date)
+        return "\(QueryDate.iso(date)) \(QueryDate.weekday(date) ?? "")"
     }
 
-    private func statusLabel(_ symbol: String) -> String {
-        switch symbol {
-        case " ": return "To do"
-        case "x", "X": return "Done"
-        case "/": return "In progress"
-        case "-": return "Cancelled"
-        default: return "Status '\(symbol)'"
-        }
-    }
 
     private func isEmptyBucket(_ label: String) -> Bool {
         label.hasPrefix("No ") || label.hasPrefix("(") || label == "None"
@@ -393,12 +398,12 @@ private enum Group: Sendable {
 
     private func priorityOrder(_ label: String) -> Int {
         switch label {
-        case "Highest": return 0
-        case "High": return 1
-        case "Medium": return 2
-        case "None": return 3
-        case "Low": return 4
-        case "Lowest": return 5
+        case "Highest priority": return 0
+        case "High priority": return 1
+        case "Medium priority": return 2
+        case "Normal priority": return 3
+        case "Low priority": return 4
+        case "Lowest priority": return 5
         default: return 6
         }
     }
