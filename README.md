@@ -70,7 +70,7 @@ To update, download the new release and replace the app in Applications. Or buil
 
 - **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, dates, tags.
 - **Readable dates.** "Today", "Tomorrow", "Friday", "3 days overdue". Overdue tasks are red and tasks due today stand out; dates move on at midnight by themselves.
-- **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon.
+- **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon. It also adds an automatic **Overdue & today** tab that lists exactly the tasks behind that number. Turn the tab off, or move it to the end of the tabs, in the same section.
 - **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
 - **Useful from the start.** A [welcome guide](#how-it-works) on first launch explains the app and helps you pick your vault and add your dashboard or to-do note as a tab. A new install (and every newly chosen vault) also starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.

@@ -505,6 +505,7 @@ private struct ExtrasStep: View {
                         set: { model.setShowsDueCountInMenuBar($0) }
                     )) {
                         Text("Show the overdue and due-today count in the menu bar")
+                        Text("Adds an “Overdue & today” tab listing those tasks. Choose where it goes in Settings.")
                     }
                 }
             }

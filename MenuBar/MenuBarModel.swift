@@ -8,12 +8,17 @@ import VaultKit
 final class MenuBarModel: ObservableObject {
     private let store: PresetStore
 
+    /// The user's tabs, as edited in Settings → Tabs.
     @Published private(set) var presets: [Preset]
+    /// The tabs the panel shows: `presets`, plus the automatic due tab when it's on.
+    @Published private(set) var tabs: [Preset]
     @Published private(set) var activePresetID: UUID
     @Published private(set) var vaultPath: String
     @Published private(set) var windowSize: WindowSizePreset
     @Published private(set) var allowJavaScriptQueries: Bool
     @Published private(set) var showsDueCountInMenuBar: Bool
+    @Published private(set) var showsDueTab: Bool
+    @Published private(set) var dueTabPosition: DueTabPosition
     @Published private(set) var hasSeenOnboarding: Bool
     /// Open tasks in the vault that are overdue or due today (the menu-bar count).
     @Published private(set) var dueCount = 0
@@ -74,11 +79,14 @@ final class MenuBarModel: ObservableObject {
             store.setVault(devVault)
         }
         presets = store.presets
+        tabs = store.tabs
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
         windowSize = store.windowSize
         allowJavaScriptQueries = store.allowJavaScriptQueries
         showsDueCountInMenuBar = store.showsDueCountInMenuBar
+        showsDueTab = store.showsDueTab
+        dueTabPosition = store.dueTabPosition
         hasSeenOnboarding = store.hasSeenOnboarding
         watchForDayChanges()
         Task { await rescan() }
@@ -86,7 +94,24 @@ final class MenuBarModel: ObservableObject {
 
     func setShowsDueCountInMenuBar(_ shows: Bool) {
         store.setShowsDueCountInMenuBar(shows)
+        syncAndRebuildIfTabChanged()
+    }
+
+    func setShowsDueTab(_ shows: Bool) {
+        store.setShowsDueTab(shows)
+        syncAndRebuildIfTabChanged()
+    }
+
+    func setDueTabPosition(_ position: DueTabPosition) {
+        store.setDueTabPosition(position)
         sync()
+    }
+
+    /// Hiding the due tab while it's selected selects another tab, which needs its list built.
+    private func syncAndRebuildIfTabChanged() {
+        let before = activePresetID
+        sync()
+        if activePresetID != before { rebuild() }
     }
 
     // MARK: - Welcome guide
@@ -386,11 +411,14 @@ final class MenuBarModel: ObservableObject {
 
     private func sync() {
         presets = store.presets
+        tabs = store.tabs
         activePresetID = store.activePresetID
         vaultPath = store.vaultPath
         windowSize = store.windowSize
         allowJavaScriptQueries = store.allowJavaScriptQueries
         showsDueCountInMenuBar = store.showsDueCountInMenuBar
+        showsDueTab = store.showsDueTab
+        dueTabPosition = store.dueTabPosition
         hasSeenOnboarding = store.hasSeenOnboarding
     }
 
@@ -401,7 +429,7 @@ final class MenuBarModel: ObservableObject {
         guard !vaultPath.isEmpty else { return }
         let preset = activePreset
         var content: String?
-        if preset.kind == .note {
+        if preset.kind == .note, !preset.isDueTab {
             let fileURL = URL(fileURLWithPath: vaultPath).appendingPathComponent(preset.file)
             content = try? String(contentsOf: fileURL, encoding: .utf8)
             guard content != nil else {
@@ -438,6 +466,9 @@ final class MenuBarModel: ObservableObject {
             return "There's no heading “\(heading)” in \(file). It may have been renamed. Pick another in Settings → Tabs."
         }
         guard items.isEmpty else { return nil }
+        if preset.isDueTab {
+            return "Nothing overdue or due today."
+        }
         if preset.kind == .note, !preset.heading.isEmpty {
             return "No open tasks under “\(preset.heading)” in \(preset.file)."
         }

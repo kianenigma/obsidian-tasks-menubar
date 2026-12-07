@@ -68,9 +68,10 @@ struct MenuBarPanel: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(model.presets) { preset in
+                        ForEach(model.tabs) { preset in
                             TabPill(
                                 title: preset.name,
+                                systemImage: preset.isDueTab ? "calendar.badge.exclamationmark" : nil,
                                 isActive: preset.id == model.activePresetID
                             ) {
                                 model.selectPreset(preset.id)
@@ -128,7 +129,7 @@ struct MenuBarPanel: View {
 
     private var allTabsMenu: some View {
         Menu {
-            ForEach(model.presets) { preset in
+            ForEach(model.tabs) { preset in
                 Toggle(isOn: Binding(
                     get: { preset.id == model.activePresetID },
                     set: { if $0 { model.selectPreset(preset.id) } }

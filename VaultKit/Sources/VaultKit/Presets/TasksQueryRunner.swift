@@ -37,6 +37,9 @@ public actor TasksQueryRunner {
         vault: VaultIndex,
         allowJavaScript: Bool
     ) -> (items: [TaskListItem], count: Int) {
+        if preset.isDueTab {
+            return TaskListBuilder.buildDueTab(vault: vault)
+        }
         switch preset.kind {
         case .note:
             return build(

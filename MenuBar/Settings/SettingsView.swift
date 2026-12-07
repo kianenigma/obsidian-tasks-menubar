@@ -101,6 +101,24 @@ struct GeneralSettings: View {
                     Text("Show overdue and due-today count")
                     Text("The number of open tasks anywhere in the vault that are due today or earlier, next to the menu-bar icon. Hidden when it's zero.")
                 }
+                Toggle(isOn: Binding(
+                    get: { model.showsDueTab },
+                    set: { model.setShowsDueTab($0) }
+                )) {
+                    Text("Show a tab with these tasks")
+                    Text("An automatic “Overdue & today” tab in the panel lists the tasks behind the count.")
+                }
+                .disabled(!model.showsDueCountInMenuBar)
+                Picker("Tab position", selection: Binding(
+                    get: { model.dueTabPosition },
+                    set: { model.setDueTabPosition($0) }
+                )) {
+                    ForEach(DueTabPosition.allCases) { position in
+                        Text(position.label).tag(position)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!model.showsDueCountInMenuBar || !model.showsDueTab)
             }
 
             Section("Window") {

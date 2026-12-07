@@ -284,6 +284,53 @@ final class PresetStoreTests: XCTestCase {
         XCTAssertTrue(PresetStore(defaults: d).showsDueCountInMenuBar, "a display preference, kept across vaults")
     }
 
+    func testDueTabShowsOnlyWithTheMenuBarCount() {
+        let store = PresetStore(defaults: freshDefaults())
+        XCTAssertTrue(store.showsDueTab, "on by default; it appears once the count is on")
+        XCTAssertEqual(store.tabs, store.presets, "the count is off by default")
+
+        store.setShowsDueCountInMenuBar(true)
+        XCTAssertEqual(store.tabs.map(\.name), ["Overdue & today", "Today", "Overdue", "Next 7 days"])
+        XCTAssertEqual(store.presets.count, 3, "never stored with the user's tabs")
+        XCTAssertFalse(String(decoding: try! store.exportData(), as: UTF8.self).contains(Preset.dueTabID.uuidString), "never exported")
+
+        store.setShowsDueTab(false)
+        XCTAssertEqual(store.tabs, store.presets)
+    }
+
+    func testDueTabPositionPersists() {
+        let d = freshDefaults()
+        let store = PresetStore(defaults: d)
+        store.setShowsDueCountInMenuBar(true)
+        XCTAssertEqual(store.dueTabPosition, .first)
+        store.setDueTabPosition(.last)
+        XCTAssertEqual(store.tabs.last?.id, Preset.dueTabID)
+
+        let reloaded = PresetStore(defaults: d)
+        XCTAssertEqual(reloaded.dueTabPosition, .last)
+        reloaded.setShowsDueTab(false)
+        XCTAssertFalse(PresetStore(defaults: d).showsDueTab)
+    }
+
+    func testDueTabCanBeActiveAndFallsBackWhenHidden() {
+        let d = freshDefaults()
+        let store = PresetStore(defaults: d)
+        store.setActive(Preset.dueTabID)
+        XCTAssertNotEqual(store.activePresetID, Preset.dueTabID, "can't select a tab that isn't shown")
+
+        store.setShowsDueCountInMenuBar(true)
+        store.setActive(Preset.dueTabID)
+        XCTAssertTrue(store.activePreset.isDueTab)
+        XCTAssertTrue(PresetStore(defaults: d).activePreset.isDueTab, "remembered across launches")
+
+        store.delete(store.presets[1].id)
+        XCTAssertTrue(store.activePreset.isDueTab, "deleting another tab keeps it selected")
+
+        store.setShowsDueCountInMenuBar(false)
+        XCTAssertEqual(store.activePresetID, store.presets[0].id)
+        XCTAssertEqual(PresetStore(defaults: d).activePresetID, store.presets[0].id)
+    }
+
     func testOnboardingIsShownOnceAndSurvivesVaultChanges() {
         let d = freshDefaults()
         let store = PresetStore(defaults: d)

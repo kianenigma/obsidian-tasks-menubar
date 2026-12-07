@@ -176,8 +176,8 @@ final class PanelKeyboard: ObservableObject {
     }
 
     private func selectTab(_ index: Int) {
-        guard model.presets.indices.contains(index) else { return }
-        model.selectPreset(model.presets[index].id)
+        guard model.tabs.indices.contains(index) else { return }
+        model.selectPreset(model.tabs[index].id)
     }
 
     private func escape() {

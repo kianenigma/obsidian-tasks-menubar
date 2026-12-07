@@ -55,6 +55,24 @@ public struct Preset: Codable, Identifiable, Equatable, Sendable {
         ]
     }
 
+    // MARK: - The due tab
+
+    /// Fixed id of the automatic tab listing the tasks behind the menu-bar count.
+    public static let dueTabID = UUID(uuidString: "D0E0D0E0-0000-4000-8000-0000000000D1")!
+
+    /// The automatic tab that lists the tasks behind the menu-bar count (open tasks due today or
+    /// earlier). Shown in the panel when the count is on; never stored, edited or exported. Its
+    /// rows come from `TaskListBuilder.buildDueTab`, not from `query`; the query is the closest
+    /// Tasks equivalent, so a tab added while this one is selected starts from it.
+    public static let dueTab = Preset(
+        id: dueTabID,
+        name: "Overdue & today",
+        query: "not done\ndue before tomorrow\nsort by due"
+    )
+
+    /// True for the automatic due tab (see `dueTab`).
+    public var isDueTab: Bool { id == Self.dueTabID }
+
     // MARK: - Codable
 
     private enum CodingKeys: String, CodingKey {
