@@ -4,21 +4,25 @@ import Foundation
 /// without SwiftUI.
 public enum TaskListItem: Identifiable, Equatable, Sendable {
     case heading(text: String, level: Int)
-    case literalTask(task: TaskItem, path: String)
+    /// A task line written in the note itself (not a query result), with its nesting level.
+    case literalTask(IndexedTask)
     case group(name: String, tasks: [IndexedTask])
     /// A query block that matched nothing.
     case emptyBlock
     /// The query couldn't run (invalid query, JavaScript disabled, engine failure); shown in place
     /// of results, like Obsidian does.
     case queryError(String)
+    /// The tab is limited to a heading the note doesn't have (renamed, deleted or mistyped).
+    case headingNotFound(heading: String, file: String)
 
     public var id: String {
         switch self {
         case .heading(let t, let l): return "h\(l):\(t)"
-        case .literalTask(let t, _): return "t:\(t.statusSymbol):\(t.description):\(t.dueDate?.timeIntervalSince1970 ?? -1)"
+        case .literalTask(let t): return "t:\(t.id)"
         case .group(let n, let tasks): return "g:\(n):\(tasks.first?.id ?? "∅"):\(tasks.count)"
         case .emptyBlock: return "empty"
         case .queryError(let message): return "e:\(message)"
+        case .headingNotFound(let heading, let file): return "nh:\(file)#\(heading)"
         }
     }
 }
@@ -39,8 +43,16 @@ public enum TaskListBuilder {
     ) -> (items: [TaskListItem], count: Int) {
         let doc = MarkdownDocument(content: content)
         let headings = doc.headings()
+        if let onlyHeading, !headings.contains(where: { $0.text == onlyHeading }) {
+            return ([.headingNotFound(heading: onlyHeading, file: filePath)], 0)
+        }
         let literalByHeading = Dictionary(
-            grouping: doc.indexedTasks().filter { $0.task.isActionable },
+            grouping: doc.indexedTasks().filter { $0.task.isActionable }.map {
+                IndexedTask(
+                    task: $0.task, path: filePath, heading: $0.heading, lineNumber: $0.lineNumber,
+                    line: $0.line, nestingLevel: $0.nestingLevel
+                )
+            },
             by: { $0.heading }
         )
         let queriesByHeading = Dictionary(grouping: doc.taskQueryBlocks(), by: { $0.heading })
@@ -63,8 +75,8 @@ public enum TaskListBuilder {
             }
 
             for entry in literal {
-                items.append(.literalTask(task: entry.task, path: filePath))
-                shown.insert("\(filePath):\(entry.lineNumber)")
+                items.append(.literalTask(entry))
+                shown.insert(entry.id)
             }
 
             for block in blocks {

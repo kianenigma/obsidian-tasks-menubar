@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import VaultKit
 
 /// macOS view model: a thin `ObservableObject` over the shared `PresetStore` (tabs + vault) and
@@ -13,6 +13,12 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var vaultPath: String
     @Published private(set) var windowSize: WindowSizePreset
     @Published private(set) var allowJavaScriptQueries: Bool
+    @Published private(set) var showsDueCountInMenuBar: Bool
+    /// Open tasks in the vault that are overdue or due today (the menu-bar count).
+    @Published private(set) var dueCount = 0
+    /// The moment rows' relative dates ("Today", "2 days overdue") are worked out from. Moves
+    /// forward when the day changes, so the panel and the count update at midnight.
+    @Published private(set) var now = Date()
 
     @Published private(set) var renderItems: [TaskListItem] = []
     @Published private(set) var allFiles: [String] = []
@@ -71,7 +77,45 @@ final class MenuBarModel: ObservableObject {
         vaultPath = store.vaultPath
         windowSize = store.windowSize
         allowJavaScriptQueries = store.allowJavaScriptQueries
+        showsDueCountInMenuBar = store.showsDueCountInMenuBar
+        watchForDayChanges()
         Task { await rescan() }
+    }
+
+    func setShowsDueCountInMenuBar(_ shows: Bool) {
+        store.setShowsDueCountInMenuBar(shows)
+        sync()
+    }
+
+    // MARK: - The day changing
+
+    /// macOS posts `NSCalendarDayChanged` at midnight (and on waking up in a new day); waking from
+    /// sleep and time-zone changes are checked too, in case a day went by unnoticed.
+    private func watchForDayChanges() {
+        let center = NotificationCenter.default
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkForNewDay() }
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkForNewDay() }
+        }
+    }
+
+    private func checkForNewDay() {
+        let current = Date()
+        guard !Calendar.current.isDate(current, inSameDayAs: now) else { return }
+        now = current
+        updateDueCount()
+        // Queries with relative dates ("due today", "due before tomorrow") match different tasks now.
+        if panelIsOpen { rebuild() } else { needsRebuild = true }
+    }
+
+    private func updateDueCount() {
+        dueCount = vaultIndex.overdueOrDueTodayCount(now: now)
     }
 
     func setWindowSize(_ size: WindowSizePreset) {
@@ -99,6 +143,20 @@ final class MenuBarModel: ObservableObject {
         return match.map { ObsidianURL.open(vault: $0.vault, file: $0.path) }
     }
 
+    /// Opens a note (vault-relative `path`) in Obsidian, or explains why it can't.
+    func openInObsidian(_ path: String) {
+        if let url = obsidianURL(forFile: path) {
+            NSWorkspace.shared.open(url)
+        } else {
+            NotInObsidianAlert.show(vaultPath: vaultPath, note: path)
+        }
+    }
+
+    func showInFinder(_ path: String) {
+        let note = URL(fileURLWithPath: vaultPath).appendingPathComponent(path)
+        NSWorkspace.shared.activateFileViewerSelecting([note])
+    }
+
     // MARK: - Vault scanning
 
     /// Full rescan of the vault (launch, vault change, the Refresh button).
@@ -114,6 +172,7 @@ final class MenuBarModel: ObservableObject {
     /// applied to the list when it opens.
     func panelVisibilityChanged(isOpen: Bool) {
         panelIsOpen = isOpen
+        if isOpen { checkForNewDay() }
         if isOpen, needsRebuild {
             rebuild()
         }
@@ -124,6 +183,7 @@ final class MenuBarModel: ObservableObject {
             stopWatching()
             validation = nil
             vaultIndex = VaultIndex()
+            updateDueCount()
             allFiles = []
             renderItems = []
             taskCount = 0
@@ -143,6 +203,7 @@ final class MenuBarModel: ObservableObject {
         guard root.path == vaultPath else { return }   // the vault changed meanwhile
         allFiles = index.files
         vaultIndex = index
+        updateDueCount()
         lastRefresh = Date()
         isScanning = false
         rebuild()
@@ -185,6 +246,7 @@ final class MenuBarModel: ObservableObject {
         lastRefresh = Date()
         guard after != before || activePresetReads(paths) else { return }
         vaultIndex = after
+        updateDueCount()
         allFiles = after.files
         if panelIsOpen {
             rebuild()
@@ -293,6 +355,7 @@ final class MenuBarModel: ObservableObject {
         vaultPath = store.vaultPath
         windowSize = store.windowSize
         allowJavaScriptQueries = store.allowJavaScriptQueries
+        showsDueCountInMenuBar = store.showsDueCountInMenuBar
     }
 
     private func rebuild() {
@@ -329,7 +392,19 @@ final class MenuBarModel: ObservableObject {
             isScanning = false
             renderItems = result.items
             taskCount = result.count
-            status = result.items.isEmpty ? "Nothing to show for this note or heading yet." : nil
+            status = Self.emptyStatus(for: preset, items: result.items)
         }
+    }
+
+    /// What the panel says instead of a list when a tab has nothing to show.
+    private static func emptyStatus(for preset: Preset, items: [TaskListItem]) -> String? {
+        if case .headingNotFound(let heading, let file)? = items.first {
+            return "There's no heading “\(heading)” in \(file). It may have been renamed. Pick another in Settings → Tabs."
+        }
+        guard items.isEmpty else { return nil }
+        if preset.kind == .note, !preset.heading.isEmpty {
+            return "No open tasks under “\(preset.heading)” in \(preset.file)."
+        }
+        return "No open tasks in \(preset.file)."
     }
 }

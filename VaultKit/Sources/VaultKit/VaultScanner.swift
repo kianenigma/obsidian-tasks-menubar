@@ -148,7 +148,10 @@ public enum VaultScanner {
             frontmatter: Frontmatter.parse(content),
             inlineTags: document.inlineTags(),
             tasks: document.indexedTasks().map {
-                IndexedTask(task: $0.task, path: relative, heading: $0.heading, lineNumber: $0.lineNumber, line: $0.line)
+                IndexedTask(
+                    task: $0.task, path: relative, heading: $0.heading, lineNumber: $0.lineNumber,
+                    line: $0.line, nestingLevel: $0.nestingLevel
+                )
             }
         )
     }

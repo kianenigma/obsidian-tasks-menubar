@@ -8,13 +8,15 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 
 ## Features
 
-- **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, due date, tags.
+- **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, dates, tags.
+- **Readable dates.** "Today", "Tomorrow", "Friday", "3 days overdue". Overdue tasks are red and tasks due today stand out; dates move on at midnight by themselves.
+- **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon.
 - **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
 - **Useful from the start.** A new install (and every newly chosen vault) starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
 - **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
 - **Always current.** The app watches your vault, so edits made in Obsidian show up in the panel within a second or two of being saved. **Refresh** still rescans everything.
-- **Click to open.** Clicking a task opens its note in Obsidian.
+- **Click to open.** Clicking a task opens its note in Obsidian. Right-click a task to copy its text or its markdown line, or to show its note in Finder.
 - **Read-only.** It never writes to your vault.
 - **Private.** No network access, no analytics. Everything stays on your Mac.
 
@@ -42,6 +44,20 @@ Pre-built releases are coming; see [the roadmap](TASKS.md). For now, build from 
 2. It starts with the *Today*, *Overdue* and *Next 7 days* tabs. To change them or add more, open **Settings** (the gear in the panel, or ⌘,) → **Tabs**. A tab shows either **a note** (type to search; optionally limited to a **heading**) or **a query**, typed as you would inside a ```` ```tasks ```` block. An invalid query shows the plugin's error as you type.
 3. Use **+** under the tab list for more views. Click a tab in the panel to switch to it.
 4. Under **General**, turn on **Launch at login** to start the app with your Mac. Move the app to Applications first: the login item points at the copy you turn it on from. You can also change it in System Settings → General → Login Items.
+
+### Keyboard
+
+The panel takes the keyboard as soon as it opens; there's no need to click it first.
+
+| Key | Action |
+|---|---|
+| ↑ / ↓ | Move through the tasks |
+| ↩ | Open the highlighted task in Obsidian |
+| ⌘1 – ⌘9 | Switch to tab 1–9 |
+| ⌘F | Filter the tasks on screen by text (description, tags, note name); also the **Filter** button at the bottom |
+| ⌘R | Refresh |
+| ⌘, | Settings |
+| Esc | Clear the filter, then hide it, then close the panel |
 
 While the Settings window is open the app shows a Dock icon, so the window can come to the front; it goes away when you close Settings.
 

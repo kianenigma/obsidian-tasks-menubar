@@ -11,8 +11,17 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
     public let lineNumber: Int
     /// The task's original markdown line, handed verbatim to the Tasks plugin's own parser.
     public let line: String
+    /// How deeply the task's list item is nested in its note (0 = top level, 1 = a subtask, …).
+    public let nestingLevel: Int
 
     public var id: String { "\(path):\(lineNumber)" }
+
+    /// The task's markdown line without its indentation, for copying: `- [ ] Call Sam 📅 2026-12-08`.
+    /// Rebuilt from the parsed task when the original line isn't known.
+    public var markdownLine: String {
+        let trimmed = line.drop { $0 == " " || $0 == "\t" }
+        return trimmed.isEmpty ? TaskRenderer.render(task) : String(trimmed)
+    }
 
     public var filename: String { (path as NSString).lastPathComponent }
 
@@ -21,8 +30,16 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
         return dir.isEmpty ? "/" : dir
     }
 
-    public init(task: TaskItem, path: String, heading: String?, lineNumber: Int, line: String = "") {
+    public init(
+        task: TaskItem,
+        path: String,
+        heading: String?,
+        lineNumber: Int,
+        line: String = "",
+        nestingLevel: Int = 0
+    ) {
         self.line = line
+        self.nestingLevel = nestingLevel
         self.task = task
         self.path = path
         self.heading = heading

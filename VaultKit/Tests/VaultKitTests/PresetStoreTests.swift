@@ -273,4 +273,14 @@ final class PresetStoreTests: XCTestCase {
         XCTAssertFalse(store.allowJavaScriptQueries, "a new vault starts untrusted")
         XCTAssertFalse(PresetStore(defaults: d).allowJavaScriptQueries)
     }
+
+    func testMenuBarCountSettingIsOffByDefaultAndPersists() {
+        let d = freshDefaults()
+        let store = PresetStore(defaults: d)
+        XCTAssertFalse(store.showsDueCountInMenuBar)
+        store.setShowsDueCountInMenuBar(true)
+        XCTAssertTrue(PresetStore(defaults: d).showsDueCountInMenuBar)
+        store.setVault("/Users/me/Other")
+        XCTAssertTrue(PresetStore(defaults: d).showsDueCountInMenuBar, "a display preference, kept across vaults")
+    }
 }
