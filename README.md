@@ -12,7 +12,7 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 - **Readable dates.** "Today", "Tomorrow", "Friday", "3 days overdue". Overdue tasks are red and tasks due today stand out; dates move on at midnight by themselves.
 - **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon.
 - **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
-- **Useful from the start.** A new install (and every newly chosen vault) starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
+- **Useful from the start.** A welcome guide on first launch explains the app and helps you pick your vault and add your dashboard or to-do note as a tab. A new install (and every newly chosen vault) also starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.
 - **The full query language.** Boolean filters, relative dates, regex, `happens`, default (urgency) sort, `explain`-level errors for invalid queries: whatever your Tasks version supports, because it is the same engine (see below).
 - **Always current.** The app watches your vault, so edits made in Obsidian show up in the panel within a second or two of being saved. **Refresh** still rescans everything.
@@ -47,6 +47,10 @@ Requires **macOS 14 (Sonoma) or later**.
 To update, download the new release and replace the app in Applications. Or build from source (below).
 
 ## Using it
+
+The first time you open the app, a short **welcome guide** explains how it works and sets it up with you: choosing your vault, adding a note (or one heading of it) as a tab, the keyboard shortcut and launch at login. Every step can be skipped. See it again any time from **Settings → General → Show Welcome Guide**.
+
+To set it up by hand instead:
 
 1. Click the checklist icon in the menu bar, then **Choose Vault…** and pick your vault folder.
 2. It starts with the *Today*, *Overdue* and *Next 7 days* tabs. To change them or add more, open **Settings** (the gear in the panel, or ⌘,) → **Tabs**. A tab shows either **a note** (type to search; optionally limited to a **heading**) or **a query**, typed as you would inside a ```` ```tasks ```` block. An invalid query shows the plugin's error as you type.

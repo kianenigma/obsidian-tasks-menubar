@@ -9,6 +9,11 @@ Start with the [README](README.md) (features, build, project layout) and [TASKS.
 - `just run-sample` launches the app against `SampleVault/` with throwaway settings, so your real
   settings are never touched. `TestVault/` is the vault Obsidian opens for end-to-end checks.
 - The app is read-only: it never writes to the vault.
+- **New features go into the welcome guide.** `MenuBar/Onboarding/OnboardingView.swift` is how a
+  new user learns the app. When a feature changes how the app is used (a new kind of tab, a
+  setting worth knowing on day one, a new shortcut or gesture), add it to the guide in the same
+  PR: a line on the step it belongs to, or a new step, with a screenshot of the step in the PR.
+  Keep the guide short: it explains and sets up; full details go in Settings and the README.
 
 ## Pull requests
 

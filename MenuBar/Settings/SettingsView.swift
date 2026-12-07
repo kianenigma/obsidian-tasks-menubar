@@ -135,6 +135,15 @@ struct GeneralSettings: View {
                 }
                 .pickerStyle(.segmented)
             }
+
+            Section("Help") {
+                LabeledContent {
+                    Button("Show Welcome Guide…") { OnboardingWindow.show(model: model) }
+                } label: {
+                    Text("Welcome guide")
+                    Text("How the app works: notes and queries as tabs, choosing the vault, and the extras.")
+                }
+            }
         }
         .formStyle(.grouped)
         .onAppear { loginItem.refresh() }

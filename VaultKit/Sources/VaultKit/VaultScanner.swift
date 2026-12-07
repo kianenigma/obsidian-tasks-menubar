@@ -10,17 +10,21 @@ public struct VaultIndex: Equatable, Sendable {
     public var frontmatter: [String: [String: FrontmatterValue]]
     /// Inline `#tags` in each note's body (Obsidian counts these as the note's tags too).
     public var inlineTags: [String: [String]]
+    /// Notes with at least one ```` ```tasks ```` query block (dashboards).
+    public var queryNotes: Set<String>
 
     public init(
         tasks: [IndexedTask] = [],
         files: [String] = [],
         frontmatter: [String: [String: FrontmatterValue]] = [:],
-        inlineTags: [String: [String]] = [:]
+        inlineTags: [String: [String]] = [:],
+        queryNotes: Set<String> = []
     ) {
         self.tasks = tasks
         self.files = files
         self.frontmatter = frontmatter
         self.inlineTags = inlineTags
+        self.queryNotes = queryNotes
     }
 }
 
@@ -30,6 +34,7 @@ extension VaultIndex {
         files.append(note.path)
         if !note.frontmatter.isEmpty { frontmatter[note.path] = note.frontmatter }
         if !note.inlineTags.isEmpty { inlineTags[note.path] = note.inlineTags }
+        if note.hasTaskQueries { queryNotes.insert(note.path) }
     }
 
     /// Forgets a note: its path, frontmatter and inline tags (not its tasks).
@@ -37,6 +42,7 @@ extension VaultIndex {
         files.removeAll { $0 == path }
         frontmatter[path] = nil
         inlineTags[path] = nil
+        queryNotes.remove(path)
     }
 }
 
@@ -138,6 +144,7 @@ public enum VaultScanner {
         let frontmatter: [String: FrontmatterValue]
         let inlineTags: [String]
         let tasks: [IndexedTask]
+        let hasTaskQueries: Bool
     }
 
     private static func parseNote(at url: URL, relative: String) -> ParsedNote? {
@@ -152,7 +159,8 @@ public enum VaultScanner {
                     task: $0.task, path: relative, heading: $0.heading, lineNumber: $0.lineNumber,
                     line: $0.line, nestingLevel: $0.nestingLevel
                 )
-            }
+            },
+            hasTaskQueries: !document.taskQueryBlocks().isEmpty
         )
     }
 

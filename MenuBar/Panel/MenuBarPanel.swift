@@ -201,9 +201,12 @@ struct MenuBarPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Choose Vault…") { NativePanel.chooseFolder { model.setVault($0) } }
                     .buttonStyle(.borderedProminent)
-                Button("Open Settings") { SettingsWindow.open(openSettings) }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
+                HStack(spacing: 14) {
+                    Button("How It Works") { OnboardingWindow.show(model: model) }
+                    Button("Open Settings") { SettingsWindow.open(openSettings) }
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(24)

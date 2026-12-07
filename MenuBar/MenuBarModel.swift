@@ -14,6 +14,7 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var windowSize: WindowSizePreset
     @Published private(set) var allowJavaScriptQueries: Bool
     @Published private(set) var showsDueCountInMenuBar: Bool
+    @Published private(set) var hasSeenOnboarding: Bool
     /// Open tasks in the vault that are overdue or due today (the menu-bar count).
     @Published private(set) var dueCount = 0
     /// The moment rows' relative dates ("Today", "2 days overdue") are worked out from. Moves
@@ -78,6 +79,7 @@ final class MenuBarModel: ObservableObject {
         windowSize = store.windowSize
         allowJavaScriptQueries = store.allowJavaScriptQueries
         showsDueCountInMenuBar = store.showsDueCountInMenuBar
+        hasSeenOnboarding = store.hasSeenOnboarding
         watchForDayChanges()
         Task { await rescan() }
     }
@@ -85,6 +87,39 @@ final class MenuBarModel: ObservableObject {
     func setShowsDueCountInMenuBar(_ shows: Bool) {
         store.setShowsDueCountInMenuBar(shows)
         sync()
+    }
+
+    // MARK: - Welcome guide
+
+    func markOnboardingSeen() {
+        store.markOnboardingSeen()
+        sync()
+    }
+
+    /// Notes the welcome guide offers as tabs: dashboards first, then notes with the most open tasks.
+    func suggestedNotes(limit: Int = 5) -> [NoteSuggestion] {
+        vaultIndex.suggestedNotes(limit: limit)
+    }
+
+    /// Open tasks anywhere in the vault.
+    var openTaskCount: Int {
+        vaultIndex.tasks.reduce(0) { $0 + ($1.task.isActionable ? 1 : 0) }
+    }
+
+    /// The headings of a note (vault-relative `path`), in order, for picking one section of it.
+    func headings(inNote path: String) -> [String] {
+        let url = URL(fileURLWithPath: vaultPath).appendingPathComponent(path)
+        guard let content = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return MarkdownDocument(content: content).headings().map(\.text)
+    }
+
+    /// Adds a tab showing a note (or one heading of it) and makes it the active tab.
+    @discardableResult
+    func addNoteTab(file: String, heading: String) -> Preset {
+        let preset = store.addPreset(name: Preset.defaultName(file: file, heading: heading), file: file, heading: heading)
+        sync()
+        rebuild()
+        return preset
     }
 
     // MARK: - The day changing
@@ -356,6 +391,7 @@ final class MenuBarModel: ObservableObject {
         windowSize = store.windowSize
         allowJavaScriptQueries = store.allowJavaScriptQueries
         showsDueCountInMenuBar = store.showsDueCountInMenuBar
+        hasSeenOnboarding = store.hasSeenOnboarding
     }
 
     private func rebuild() {
