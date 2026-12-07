@@ -10,9 +10,10 @@ final class PresetStoreTests: XCTestCase {
         return d
     }
 
-    func testStartsWithOneDefaultPresetOnCleanDefaults() {
+    func testStartsWithTheStarterQueryTabsOnCleanDefaults() {
         let store = PresetStore(defaults: freshDefaults())
-        XCTAssertEqual(store.presets.count, 1)
+        XCTAssertEqual(store.presets.map(\.name), ["Today", "Overdue", "Next 7 days"])
+        XCTAssertTrue(store.presets.allSatisfy { $0.kind == .query && !$0.query.isEmpty })
         XCTAssertEqual(store.activePreset.id, store.presets[0].id)
     }
 
@@ -30,26 +31,40 @@ final class PresetStoreTests: XCTestCase {
     func testAddAppendsAndActivates() {
         let store = PresetStore(defaults: freshDefaults())
         let added = store.addPreset(name: "Inbox", file: "Inbox.md", heading: "")
-        XCTAssertEqual(store.presets.count, 2)
+        XCTAssertEqual(store.presets.count, 4)
         XCTAssertEqual(store.presets.last, added)
         XCTAssertEqual(store.activePreset.id, added.id)
     }
 
     func testRenameAndUpdate() {
         let store = PresetStore(defaults: freshDefaults())
-        let id = store.presets[0].id
+        let id = store.addPreset(name: "Note", file: "a.md", heading: "").id
         store.rename(id, to: "Work")
         store.update(id, file: "Work.md", heading: "ASAP")
-        XCTAssertEqual(store.presets[0].name, "Work")
-        XCTAssertEqual(store.presets[0].file, "Work.md")
-        XCTAssertEqual(store.presets[0].heading, "ASAP")
+        XCTAssertEqual(store.activePreset.name, "Work")
+        XCTAssertEqual(store.activePreset.file, "Work.md")
+        XCTAssertEqual(store.activePreset.heading, "ASAP")
+    }
+
+    func testSwitchingKindKeepsTheOtherKindsSettings() {
+        let store = PresetStore(defaults: freshDefaults())
+        let id = store.addPreset(name: "Work", file: "Work.md", heading: "ASAP").id
+        store.setKind(id, to: .query)
+        store.update(id, query: "not done\ntag includes #work")
+        XCTAssertEqual(store.activePreset.kind, .query)
+
+        store.setKind(id, to: .note)
+        XCTAssertEqual(store.activePreset.kind, .note)
+        XCTAssertEqual(store.activePreset.file, "Work.md")
+        XCTAssertEqual(store.activePreset.query, "not done\ntag includes #work")
     }
 
     func testMovePreservesOrderBounds() {
         let store = PresetStore(defaults: freshDefaults())
-        let a = store.presets[0].id
+        let a = store.addPreset(name: "A", file: "a.md", heading: "").id
         let b = store.addPreset(name: "B", file: "b.md", heading: "").id
         let c = store.addPreset(name: "C", file: "c.md", heading: "").id
+        for starter in store.presets where ![a, b, c].contains(starter.id) { store.delete(starter.id) }
 
         store.moveDown(a)                      // a,b,c -> b,a,c
         XCTAssertEqual(store.presets.map(\.id), [b, a, c])
@@ -64,29 +79,33 @@ final class PresetStoreTests: XCTestCase {
 
     func testDeleteKeepsActiveValid() {
         let store = PresetStore(defaults: freshDefaults())
-        let a = store.presets[0].id
+        let a = store.addPreset(name: "A", file: "a.md", heading: "").id
         let b = store.addPreset(name: "B", file: "b.md", heading: "").id
+        for starter in store.presets where ![a, b].contains(starter.id) { store.delete(starter.id) }
         store.setActive(a)
         store.delete(a)
         XCTAssertEqual(store.presets.map(\.id), [b])
         XCTAssertEqual(store.activePreset.id, b, "deleting the active preset moves focus to a survivor")
     }
 
-    func testDeletingLastPresetReseedsDefault() {
+    func testDeletingLastPresetReseedsTheStarterTabs() {
         let store = PresetStore(defaults: freshDefaults())
+        for preset in store.presets.dropLast() { store.delete(preset.id) }
+        XCTAssertEqual(store.presets.count, 1)
         store.delete(store.presets[0].id)
-        XCTAssertEqual(store.presets.count, 1, "store is never empty")
+        XCTAssertEqual(store.presets.map(\.name), ["Today", "Overdue", "Next 7 days"], "store is never empty")
     }
 
-    func testSetVaultWipesPresetsAndSeedsDefault() {
+    func testSetVaultWipesPresetsAndSeedsTheStarterTabs() {
         let store = PresetStore(defaults: freshDefaults())
         store.addPreset(name: "Inbox", file: "Inbox.md", heading: "")
         store.addPreset(name: "Work", file: "Work.md", heading: "ASAP")
-        XCTAssertEqual(store.presets.count, 3)
+        XCTAssertEqual(store.presets.count, 5)
 
         store.setVault("/Users/me/MyVault")
         XCTAssertEqual(store.vaultPath, "/Users/me/MyVault")
-        XCTAssertEqual(store.presets.count, 1, "switching vaults gives a clean slate")
+        XCTAssertEqual(store.presets.map(\.name), ["Today", "Overdue", "Next 7 days"], "switching vaults gives a clean slate")
+        XCTAssertEqual(store.activePreset.name, "Today")
     }
 
     func testDefaultsToCompactWindowSize() {
@@ -142,8 +161,63 @@ final class PresetStoreTests: XCTestCase {
         try other.importData(data)
 
         XCTAssertEqual(other.vaultPath, "/Users/me/RealVault", "import keeps the current vault")
-        XCTAssertEqual(other.presets.map(\.file), store.presets.map(\.file))
+        XCTAssertEqual(other.presets, store.presets, "query tabs and note tabs both survive export/import")
         XCTAssertEqual(other.activePreset.id, other.presets.first?.id, "import resets focus to the first tab")
+        XCTAssertTrue(text.contains("\"version\" : 2"), text)
+    }
+
+    /// An export from before query tabs existed (version 1: no `kind`, no `query`).
+    private let versionOneExport = """
+    {
+      "presets" : [
+        {
+          "file" : "Dashboard.md",
+          "heading" : "",
+          "id" : "6F1C1D2E-1111-4E44-9A55-0123456789AB",
+          "name" : "Dashboard"
+        },
+        {
+          "file" : "Notes/ASAP.md",
+          "heading" : "Today",
+          "id" : "6F1C1D2E-2222-4E44-9A55-0123456789AB",
+          "name" : "ASAP"
+        }
+      ],
+      "version" : 1
+    }
+    """
+
+    func testVersionOneExportsImportAsNoteTabs() throws {
+        let store = PresetStore(defaults: freshDefaults())
+        try store.importData(Data(versionOneExport.utf8))
+        XCTAssertEqual(store.presets.map(\.kind), [.note, .note])
+        XCTAssertEqual(store.presets.map(\.file), ["Dashboard.md", "Notes/ASAP.md"])
+        XCTAssertEqual(store.presets.map(\.heading), ["", "Today"])
+        XCTAssertEqual(store.presets.map(\.query), ["", ""])
+    }
+
+    func testTabsSavedByAnOlderVersionLoadAsNoteTabs() {
+        let d = freshDefaults()
+        d.set(Data(versionOneExport.utf8), forKey: "presets.v1")
+        d.set("6F1C1D2E-2222-4E44-9A55-0123456789AB", forKey: "activePresetID")
+
+        let store = PresetStore(defaults: d)
+        XCTAssertEqual(store.presets.map(\.name), ["Dashboard", "ASAP"])
+        XCTAssertEqual(store.presets.map(\.kind), [.note, .note])
+        XCTAssertEqual(store.activePreset.name, "ASAP")
+
+        // Saved again in the new format, and still the same tabs on the next launch.
+        store.update(store.activePresetID, query: "not done")
+        XCTAssertEqual(PresetStore(defaults: d).presets, store.presets)
+    }
+
+    func testQueryTabsSurviveRestart() {
+        let d = freshDefaults()
+        let store = PresetStore(defaults: d)
+        let added = store.addPreset(Preset(name: "Work", query: "not done\ntag includes #work"))
+        let reloaded = PresetStore(defaults: d)
+        XCTAssertEqual(reloaded.activePreset, added)
+        XCTAssertEqual(reloaded.presets, store.presets)
     }
 
     func testImportRejectsGarbage() {

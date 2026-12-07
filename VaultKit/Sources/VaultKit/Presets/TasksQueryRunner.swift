@@ -29,6 +29,46 @@ public actor TasksQueryRunner {
         )
     }
 
+    /// Builds the rows for a tab: its note (and heading), or its query against the whole vault.
+    /// `noteContent` is the note's markdown; it is only read for note tabs.
+    public func build(
+        preset: Preset,
+        noteContent: String?,
+        vault: VaultIndex,
+        allowJavaScript: Bool
+    ) -> (items: [TaskListItem], count: Int) {
+        switch preset.kind {
+        case .note:
+            return build(
+                content: noteContent ?? "",
+                filePath: preset.file,
+                vault: vault,
+                onlyHeading: preset.heading.isEmpty ? nil : preset.heading,
+                allowJavaScript: allowJavaScript
+            )
+        case .query:
+            let engine = loadEngine()
+            engine?.enableJavaScript = allowJavaScript
+            return TaskListBuilder.build(query: preset.query, vault: vault, engine: engine, engineError: engineError)
+        }
+    }
+
+    /// What a query tab's editor shows while typing: the plugin's error for an invalid query, or
+    /// how many tasks it matches.
+    public func check(query: String, vault: VaultIndex, allowJavaScript: Bool) -> QueryCheck {
+        guard let engine = loadEngine() else {
+            return .invalid("The Tasks query engine failed to load: \(engineError ?? "unknown error")")
+        }
+        engine.enableJavaScript = allowJavaScript
+        do {
+            let result = try engine.run(query: query, queryFilePath: TaskListBuilder.queryTabFilePath, vault: vault)
+            if let error = result.error { return .invalid(error) }
+            return .valid(taskCount: result.taskCount, explanation: result.explanation)
+        } catch {
+            return .invalid(String(describing: error))
+        }
+    }
+
     private func loadEngine() -> TasksPluginEngine? {
         if engine == nil, engineError == nil {
             do {
@@ -39,4 +79,10 @@ public actor TasksQueryRunner {
         }
         return engine
     }
+}
+
+/// The outcome of checking a query tab's query (see `TasksQueryRunner.check`).
+public enum QueryCheck: Equatable, Sendable {
+    case valid(taskCount: Int, explanation: String)
+    case invalid(String)
 }

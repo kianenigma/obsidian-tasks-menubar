@@ -113,9 +113,13 @@ final class MenuBarModel: ObservableObject {
         rebuild()
     }
 
+    /// Adds a tab of the same kind as the active one, pointing at the same note or query.
     @discardableResult
     func addPreset() -> Preset {
-        let preset = store.addPreset(name: "New Tab", file: activePreset.file, heading: "")
+        let current = activePreset
+        let preset = store.addPreset(Preset(
+            name: "New Tab", kind: current.kind, file: current.file, heading: "", query: current.query
+        ))
         sync()
         rebuild()
         return preset
@@ -130,6 +134,23 @@ final class MenuBarModel: ObservableObject {
         store.update(id, file: file, heading: heading)
         sync()
         if id == activePresetID { rebuild() }
+    }
+
+    func setKind(_ id: UUID, to kind: Preset.Kind) {
+        store.setKind(id, to: kind)
+        sync()
+        if id == activePresetID { rebuild() }
+    }
+
+    func updateQuery(_ id: UUID, query: String) {
+        store.update(id, query: query)
+        sync()
+        if id == activePresetID { rebuild() }
+    }
+
+    /// Runs a query tab's query for its editor: the plugin's error, or how many tasks match.
+    func checkQuery(_ query: String) async -> QueryCheck {
+        await runner.check(query: query, vault: vaultIndex, allowJavaScript: allowJavaScriptQueries)
     }
 
     func moveUp(_ id: UUID) { store.moveUp(id); sync() }
@@ -172,31 +193,35 @@ final class MenuBarModel: ObservableObject {
         let generation = buildGeneration
         guard !vaultPath.isEmpty else { return }
         let preset = activePreset
-        let fileURL = URL(fileURLWithPath: vaultPath).appendingPathComponent(preset.file)
-        guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else {
-            isScanning = false
-            renderItems = []
-            taskCount = 0
-            status = "Couldn't open \(preset.file) — pick a file in settings."
-            return
+        var content: String?
+        if preset.kind == .note {
+            let fileURL = URL(fileURLWithPath: vaultPath).appendingPathComponent(preset.file)
+            content = try? String(contentsOf: fileURL, encoding: .utf8)
+            guard content != nil else {
+                isScanning = false
+                renderItems = []
+                taskCount = 0
+                status = preset.file.isEmpty
+                    ? "Pick a note for this tab in Settings → Tabs."
+                    : "Couldn't open \(preset.file) — pick a note in Settings → Tabs."
+                return
+            }
         }
-        let onlyHeading = preset.heading.isEmpty ? nil : preset.heading
         let vault = vaultIndex
         let allowJavaScript = allowJavaScriptQueries
         isScanning = true
         Task {
             let result = await runner.build(
-                content: content,
-                filePath: preset.file,
+                preset: preset,
+                noteContent: content,
                 vault: vault,
-                onlyHeading: onlyHeading,
                 allowJavaScript: allowJavaScript
             )
             guard generation == buildGeneration else { return }
             isScanning = false
             renderItems = result.items
             taskCount = result.count
-            status = result.items.isEmpty ? "Nothing to show for this file/heading yet." : nil
+            status = result.items.isEmpty ? "Nothing to show for this note or heading yet." : nil
         }
     }
 }
