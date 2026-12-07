@@ -66,10 +66,18 @@ Building the app does **not** need Node: the bundled engine (`VaultKit/Sources/V
 
 ### Checking results against the real Tasks plugin
 
-`TestVault/` is a small vault with dated tasks, a `Dashboard.md`, a `Compare.md` with about 20 queries and an `Advanced.md` with boolean, regex and relative-date queries. With Obsidian running, that vault open, the Tasks plugin enabled and the Obsidian CLI switched on (Settings → General → Command line interface), run:
+`TestVault/` is a small vault with dated tasks, a `Dashboard.md`, a `Compare.md` with about 20 queries and an `Advanced.md` with boolean, regex and relative-date queries. It is a real Obsidian vault: open it in Obsidian itself, and point the app at it too, so clicking a task opens it there.
+
+One-time setup:
+
+1. `just test-vault` downloads the Tasks plugin into `TestVault/.obsidian/plugins/` at the version the bundled engine is built from. The plugin's code isn't committed; its manifest and the vault's settings are.
+2. In Obsidian, **Open folder as vault** → `TestVault/`. Trust the vault so the Tasks plugin loads.
+3. In Obsidian's settings: switch on **General → Command line interface**, and in **Tasks** settings, switch on **JavaScript in Tasks queries** (the snapshots are recorded with it on; Tasks keeps it per device, not in the vault).
+
+Then, with Obsidian running, run:
 
 ```sh
-just compare ~/path/to/TestVault Compare.md
+just compare TestVault Compare.md
 ```
 
 It runs every query through both the real plugin and VaultKit and prints `IDENTICAL` or a diff. Prefix it with `ENABLE_JS=1` if JavaScript queries are enabled in Obsidian's Tasks settings, and with `TODAY=YYYY-MM-DD` to pin "today" on both sides.
@@ -86,8 +94,8 @@ Both sides run with "today" pinned to 2026-12-07 (`TODAY` in `Tools/compare/snap
 
 1. Update the plugin in Obsidian, then the submodule to the same tag and rebuild the engine:
    `cd TasksEngine/upstream && git fetch --tags && git checkout <tag> && cd ../.. && just engine`
-2. Open a vault holding `TestVault`'s notes in Obsidian (a copy is fine; `.obsidian/` is ignored) with the Tasks plugin enabled, **JavaScript in Tasks queries switched on**, and the Obsidian CLI enabled.
-3. Run `just snapshot ~/path/to/that/vault`. It refuses to run if the vault's notes differ from `TestVault/`.
+2. Run `just test-vault` to install the matching plugin version into `TestVault/`, and restart Obsidian (or reload the plugin) with `TestVault` open.
+3. Run `just snapshot`.
 4. Check `git diff TestVault/.expected`: changes there are the plugin's new behaviour. Run `just check-snapshots`, and commit the snapshots with the engine bundle.
 
 Add a query to the snapshots by adding a `## Title` + ```` ```tasks ```` block to one of the three notes and re-recording.
@@ -103,7 +111,7 @@ VaultKit/      Swift package with the real logic: markdown + task parsing, vault
                running the bundled Tasks engine, tabs storage. Fully unit-tested, no UI.
 TasksEngine/   Builds the Tasks plugin's query engine (git submodule) into one JS file
 SampleVault/   A small vault with edge cases, used by `just run-sample` and for manual testing
-TestVault/     Fixture vault for comparing results against the real Tasks plugin
+TestVault/     Fixture vault, opened in Obsidian, for comparing results against the real Tasks plugin
 Tools/compare/ The comparison tools (`just compare`, `just snapshot`, `just check-snapshots`)
 docs/          Design notes and research
 ```
