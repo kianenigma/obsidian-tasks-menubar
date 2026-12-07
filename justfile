@@ -1,44 +1,52 @@
-sim := "iPhone 17"
-bundle_id := "io.parity.obsidian-sidecar"
+# Build with the full Xcode toolchain even when `xcode-select` points at the Command Line Tools.
+export DEVELOPER_DIR := env_var_or_default("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
 
-# Build, install, and launch the app in the simulator
-run: build
-    xcrun simctl boot "{{sim}}" 2>/dev/null || true
-    open -a Simulator
-    xcrun simctl install "{{sim}}" ~/Library/Developer/Xcode/DerivedData/ObsidianSidecar-*/Build/Products/Debug-iphonesimulator/ObsidianSidecar.app
-    xcrun simctl launch "{{sim}}" {{bundle_id}}
+project := "obsidian-tasks-menubar.xcodeproj"
+scheme := "obsidian-tasks-menubar"
+derived := "build/DerivedData"
+app := derived + "/Build/Products/Debug/Obsidian Tasks Menubar.app"
+release_app := derived + "/Build/Products/Release/Obsidian Tasks Menubar.app"
 
-# Build for the simulator
-build:
-    xcodebuild -project ObsidianSidecar.xcodeproj -scheme ObsidianSidecar -destination 'platform=iOS Simulator,name={{sim}}' build
-
-# Build and launch the macOS menu bar app
-run-mac: build-mac
-    open ~/Library/Developer/Xcode/DerivedData/ObsidianSidecar-*/Build/Products/Debug/ObsidianSidecarMenuBar.app
-
-# Build and launch the menu bar app against the bundled sample vault, using an ISOLATED
-# preferences suite so your real config is never touched. First launch seeds one tab; add more.
-run-mac-sample: build-mac
-    #!/usr/bin/env bash
-    set -euo pipefail
-    APP=$(ls -d ~/Library/Developer/Xcode/DerivedData/ObsidianSidecar-*/Build/Products/Debug/ObsidianSidecarMenuBar.app | head -1)
-    killall ObsidianSidecarMenuBar 2>/dev/null || true
-    SIDECAR_DEV_VAULT="$(pwd)/App/Resources/SampleVault" "$APP/Contents/MacOS/ObsidianSidecarMenuBar" &
-    echo "Launched menu-bar app against the sample vault (dev prefs: io.parity.obsidian-sidecar.menubar.dev)."
-
-# Wipe the isolated dev preferences suite used by run-mac-sample
-reset-mac-sample:
-    defaults delete io.parity.obsidian-sidecar.menubar.dev 2>/dev/null || true
-    @echo "Dev preferences cleared."
-
-# Build the macOS menu bar app
-build-mac:
-    xcodebuild -project ObsidianSidecar.xcodeproj -scheme ObsidianSidecarMenuBar -destination 'platform=macOS' build
+# List available recipes
+default:
+    @just --list
 
 # Regenerate the Xcode project from project.yml
 gen:
     xcodegen generate
 
+# Build the app (Debug)
+build: gen
+    xcodebuild -project {{project}} -scheme {{scheme}} -configuration Debug -destination 'platform=macOS' -derivedDataPath {{derived}} build
+
+# Build and launch the app against your real vault/config
+run: build
+    killall "Obsidian Tasks Menubar" 2>/dev/null || true
+    open "{{app}}"
+
+# Build and launch against the bundled sample vault with ISOLATED preferences (your real config is never touched)
+run-sample: build
+    killall "Obsidian Tasks Menubar" 2>/dev/null || true
+    open -n --env MENUBAR_DEV_VAULT="{{justfile_directory()}}/SampleVault" "{{app}}"
+    @echo "Launched against SampleVault (dev prefs: io.github.kianenigma.obsidian-tasks-menubar.dev)."
+
+# Wipe the isolated dev preferences used by run-sample
+reset-sample:
+    defaults delete io.github.kianenigma.obsidian-tasks-menubar.dev 2>/dev/null || true
+    @echo "Dev preferences cleared."
+
 # Run the VaultKit test suite
 test:
     cd VaultKit && swift test
+
+# Build a Release .app and zip it into dist/ (ad-hoc signed, not notarized)
+package: gen
+    xcodebuild -project {{project}} -scheme {{scheme}} -configuration Release -destination 'platform=macOS' -derivedDataPath {{derived}} build
+    mkdir -p dist
+    rm -f "dist/obsidian-tasks-menubar.zip"
+    ditto -c -k --keepParent "{{release_app}}" "dist/obsidian-tasks-menubar.zip"
+    @echo "dist/obsidian-tasks-menubar.zip"
+
+# Diff VaultKit against the real Tasks plugin in a running Obsidian (see Tools/compare/compare.sh)
+compare vault note:
+    Tools/compare/compare.sh "{{vault}}" "{{note}}"

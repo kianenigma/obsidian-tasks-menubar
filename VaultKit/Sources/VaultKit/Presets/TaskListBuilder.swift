@@ -1,7 +1,7 @@
 import Foundation
 
-/// One renderable row in a preset's task list. UI-agnostic so both the macOS panel and a
-/// future iOS view render from the same source of truth.
+/// One renderable row in a preset's task list. UI-agnostic so the list logic is unit-testable
+/// without SwiftUI.
 public enum TaskListItem: Identifiable, Equatable {
     case heading(text: String, level: Int)
     case literalTask(task: TaskItem, path: String)

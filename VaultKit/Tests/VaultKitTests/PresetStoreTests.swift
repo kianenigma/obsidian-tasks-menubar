@@ -150,4 +150,40 @@ final class PresetStoreTests: XCTestCase {
         let store = PresetStore(defaults: freshDefaults())
         XCTAssertThrowsError(try store.importData(Data("not json".utf8)))
     }
+
+    // MARK: - Migration across preferences domains (bundle-ID rename)
+
+    func testMigrateCopiesSettingsIntoUnusedDomain() {
+        let old = freshDefaults()
+        let oldStore = PresetStore(defaults: old)
+        oldStore.setVault("/Users/me/Vault")
+        oldStore.addPreset(name: "Inbox", file: "Inbox.md", heading: "Today")
+        oldStore.setWindowSize(.large)
+
+        let new = freshDefaults()
+        XCTAssertTrue(PresetStore.migrate(from: old, to: new))
+
+        let migrated = PresetStore(defaults: new)
+        XCTAssertEqual(migrated.vaultPath, "/Users/me/Vault")
+        XCTAssertEqual(migrated.presets, oldStore.presets)
+        XCTAssertEqual(migrated.activePresetID, oldStore.activePresetID)
+        XCTAssertEqual(migrated.windowSize, .large)
+    }
+
+    func testMigrateNeverOverwritesAnUsedDomain() {
+        let old = freshDefaults()
+        PresetStore(defaults: old).setVault("/Users/me/Old")
+
+        let new = freshDefaults()
+        PresetStore(defaults: new).setVault("/Users/me/New")
+
+        XCTAssertFalse(PresetStore.migrate(from: old, to: new))
+        XCTAssertEqual(PresetStore(defaults: new).vaultPath, "/Users/me/New")
+    }
+
+    func testMigrateFromEmptySourceIsANoOp() {
+        let new = freshDefaults()
+        XCTAssertFalse(PresetStore.migrate(from: freshDefaults(), to: new))
+        XCTAssertNil(new.object(forKey: "vaultPath"))
+    }
 }

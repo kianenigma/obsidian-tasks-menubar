@@ -49,10 +49,49 @@ final class TasksQueryTests: XCTestCase {
         XCTAssertFalse(descriptions.contains("Already done"))
     }
 
+    func testCancelledCountsAsDoneLikeTheTasksPlugin() {
+        func task(_ d: String, _ symbol: String) -> IndexedTask {
+            IndexedTask(task: TaskItem(description: d, isDone: symbol.lowercased() == "x", statusSymbol: symbol),
+                        path: "Inbox.md", heading: nil, lineNumber: 0)
+        }
+        let tasks = [task("todo", " "), task("in progress", "/"), task("cancelled", "-"), task("done", "x"), task("custom", "?")]
+
+        let notDone = TasksQuery.parse("not done").apply(to: tasks).flatMap(\.tasks).map(\.task.description)
+        XCTAssertEqual(Set(notDone), ["todo", "in progress", "custom"])
+
+        let done = TasksQuery.parse("done").apply(to: tasks).flatMap(\.tasks).map(\.task.description)
+        XCTAssertEqual(Set(done), ["cancelled", "done"])
+    }
+
+    func testGroupByPathAndFilenameDropMarkdownExtension() {
+        let byFile = TasksQuery.parse("path includes ASAP\ngroup by filename").apply(to: corpus)
+        XCTAssertEqual(byFile.map(\.name), ["🚨 ASAP"])
+        let byPath = TasksQuery.parse("path includes ASAP\ngroup by path").apply(to: corpus)
+        XCTAssertEqual(byPath.map(\.name), ["🐮 RTM/🚨 ASAP"])
+    }
+
+    func testStartsFilterKeepsTasksWithoutStartDate() {
+        let withStart = IndexedTask(task: TaskItem(description: "late start", startDate: date("2026-12-20")), path: "a.md", heading: nil, lineNumber: 0)
+        let early = IndexedTask(task: TaskItem(description: "early start", startDate: date("2026-12-01")), path: "a.md", heading: nil, lineNumber: 1)
+        let none = IndexedTask(task: TaskItem(description: "no start"), path: "a.md", heading: nil, lineNumber: 2)
+        let names = TasksQuery.parse("starts before 2026-12-15").apply(to: [withStart, early, none]).flatMap(\.tasks).map(\.task.description)
+        XCTAssertEqual(Set(names), ["early start", "no start"])
+    }
+
+    func testGroupLabelsMatchTheTasksPlugin() {
+        let cancelled = IndexedTask(task: TaskItem(description: "c", statusSymbol: "-"), path: "Projects/a.md", heading: nil, lineNumber: 0)
+        let inProgress = IndexedTask(task: TaskItem(description: "p", statusSymbol: "/"), path: "Projects/a.md", heading: nil, lineNumber: 1)
+        let done = IndexedTask(task: TaskItem(description: "d", isDone: true), path: "b.md", heading: nil, lineNumber: 0)
+        let tasks = [cancelled, inProgress, done]
+        XCTAssertEqual(TasksQuery.parse("group by status").apply(to: tasks).map(\.name), ["Done", "Todo"])
+        XCTAssertEqual(TasksQuery.parse("group by folder").apply(to: tasks).map(\.name), ["/", "Projects/"])
+        XCTAssertEqual(TasksQuery.parse("group by priority").apply(to: tasks).map(\.name), ["Normal priority"])
+    }
+
     func testHasDueDateGroupedByDue() {
         let query = TasksQuery.parse("path includes 🐮\nnot done\nhas due date\ngroup by due")
         let groups = query.apply(to: corpus)
-        XCTAssertEqual(groups.map(\.name), ["2026-07-05", "2026-07-06"])
+        XCTAssertEqual(groups.map(\.name), ["2026-07-05 Sunday", "2026-07-06 Monday"])
         XCTAssertEqual(groups[0].tasks.first?.task.description, "Groceries")
     }
 
@@ -67,7 +106,7 @@ final class TasksQueryTests: XCTestCase {
         group by priority
         """)
         let groups = query.apply(to: corpus)
-        XCTAssertEqual(groups.map(\.name), ["Highest"])
+        XCTAssertEqual(groups.map(\.name), ["Highest priority"])
         XCTAssertEqual(Set(groups[0].tasks.map(\.task.description)), ["Valentyna vault recovery", "Elsa operation"])
     }
 
