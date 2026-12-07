@@ -7,6 +7,8 @@ struct TaskRow: View {
     let showsSource: Bool
     /// Indent the row by the task's nesting level (tasks written in the note itself).
     var indentsByNesting = false
+    /// "Today" for relative dates.
+    let now: Date
     let onOpen: () -> Void
 
     @State private var hovering = false
@@ -27,7 +29,7 @@ struct TaskRow: View {
                     Text(priority.emoji).font(.caption).fixedSize()
                 }
                 ForEach(dates, id: \.kind) { date in
-                    DateLabel(date: date)
+                    DateLabel(date: date, now: now)
                 }
                 Spacer(minLength: 6)
                 trailingMetadata
@@ -78,7 +80,10 @@ struct TaskRow: View {
     private var accessibilityLabel: String {
         var parts = [item.statusSymbol == "/" ? "In progress" : "To do", item.description]
         if let priority = item.priority { parts.append("\(priority.label.lowercased()) priority") }
-        parts += dates.map { "\($0.kind.spokenName) \(MenuBarDate.spoken($0.date))" }
+        parts += dates.map { date in
+            let relative = RelativeDate.describe(date.date, as: date.kind.relativeKind, now: now)
+            return "\(date.kind.spokenName) \(relative.text.lowercased())"
+        }
         if !item.tags.isEmpty { parts.append("tags " + item.tags.joined(separator: ", ")) }
         parts.append("in \(task.filename)")
         return parts.joined(separator: ", ")
@@ -94,6 +99,14 @@ struct TaskDate {
             case .start: return "airplane.departure"
             case .scheduled: return "hourglass"
             case .due: return "calendar"
+            }
+        }
+
+        var relativeKind: RelativeDate.Kind {
+            switch self {
+            case .start: return .start
+            case .scheduled: return .scheduled
+            case .due: return .due
             }
         }
 
@@ -131,40 +144,40 @@ private struct TrailingLabel: View {
     }
 }
 
+/// "Today", "Tomorrow", "Friday", "3 days overdue" or "Dec 18". An overdue due date is red and
+/// one due today is in the accent colour; other dates are grey. The full date is in the tooltip.
 private struct DateLabel: View {
     let date: TaskDate
+    let now: Date
 
     var body: some View {
+        let relative = RelativeDate.describe(date.date, as: date.kind.relativeKind, now: now)
         HStack(spacing: 2) {
             Image(systemName: date.kind.symbol).imageScale(.small)
-            Text(MenuBarDate.short(date.date))
+            Text(relative.text)
         }
-        .font(.caption)
-        .foregroundStyle(date.kind == .due ? Color.blue : Color.secondary)
+        .font(.caption.weight(relative.isOverdue || (date.kind == .due && relative.isToday) ? .semibold : .regular))
+        .foregroundStyle(color(relative))
         .fixedSize()
         .help("\(date.kind.spokenName.capitalized) \(MenuBarDate.spoken(date.date))")
+    }
+
+    private func color(_ relative: RelativeDate.Description) -> AnyShapeStyle {
+        if relative.isOverdue { return AnyShapeStyle(Color.red) }
+        if date.kind == .due, relative.isToday { return AnyShapeStyle(.tint) }
+        return AnyShapeStyle(.secondary)
     }
 }
 
 enum MenuBarDate {
     /// Task dates are stored as midnight UTC of their day, so they're formatted in UTC.
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "MMM d"
-        return formatter
-    }()
-
     private static let spokenFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateStyle = .long
-        formatter.timeStyle = .none
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEEE, MMMM d, yyyy"
         return formatter
     }()
-
-    static func short(_ date: Date) -> String { formatter.string(from: date) }
 
     static func spoken(_ date: Date) -> String { spokenFormatter.string(from: date) }
 }

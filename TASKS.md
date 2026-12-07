@@ -50,8 +50,8 @@ on in parallel.
 
 ## Phase 2 — polish
 
-6. **Readable dates.** "Today", "Tomorrow", "3d overdue"; overdue in red; optional
-   overdue / due-today count next to the menu-bar icon.
+6. ✅ **Readable dates.** "Today", "Tomorrow", "3d overdue"; overdue in red; optional
+   overdue / due-today count next to the menu-bar icon (counts open tasks across the whole vault).
 7. **Keyboard control.** ↑/↓ to move, ↩ to open in Obsidian, ⌘1–9 to switch tabs, ⌘F to filter,
    ⌘R to refresh, ⌘, for Settings.
 8. **Right-click menu on a task.** Open in Obsidian, copy task text.

@@ -209,7 +209,7 @@ struct MenuBarPanel: View {
                 .font(level <= 1 ? .title3.bold() : .headline)
                 .padding(.top, 4)
         case .literalTask(let task):
-            TaskRow(task: task, showsSource: false, indentsByNesting: true) {
+            TaskRow(task: task, showsSource: false, indentsByNesting: true, now: model.now) {
                 openInObsidian(task.path)
             }
         case .group(let name, let tasks):
@@ -221,7 +221,7 @@ struct MenuBarPanel: View {
                         .padding(.leading, 2)
                 }
                 ForEach(tasks) { indexed in
-                    TaskRow(task: indexed, showsSource: true) {
+                    TaskRow(task: indexed, showsSource: true, now: model.now) {
                         openInObsidian(indexed.path)
                     }
                 }

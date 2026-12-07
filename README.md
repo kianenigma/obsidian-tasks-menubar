@@ -8,7 +8,9 @@ It reads your vault's markdown files directly: no server, no account, no Obsidia
 
 ## Features
 
-- **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, due date, tags.
+- **Menu-bar panel.** Click the checklist icon to see your tasks as compact rows: checkbox, description, priority, dates, tags.
+- **Readable dates.** "Today", "Tomorrow", "Friday", "3 days overdue". Overdue tasks are red and tasks due today stand out; dates move on at midnight by themselves.
+- **Overdue count (optional).** Settings → General → *Show overdue and due-today count* puts the number of open tasks due today or earlier, anywhere in the vault, next to the menu-bar icon.
 - **Tabs.** Each tab shows either **a note** (optionally limited to one heading) or **a query**: the text of a Tasks query, run against the whole vault, no dashboard note needed. Make as many as you like (e.g. *Dashboard*, *Inbox*, *Work › This week*), reorder them, and export/import them as JSON.
 - **Useful from the start.** A new install (and every newly chosen vault) starts with three query tabs: *Today*, *Overdue* and *Next 7 days*.
 - **Runs `tasks` queries.** Point a tab at a note with ```` ```tasks ```` blocks (like a dashboard) and the app runs each query against the whole vault and shows the grouped, sorted results. A note with plain `- [ ]` tasks is shown as-is.

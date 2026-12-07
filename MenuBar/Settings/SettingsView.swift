@@ -105,6 +105,16 @@ struct GeneralSettings: View {
                 }
             }
 
+            Section("Menu bar") {
+                Toggle(isOn: Binding(
+                    get: { model.showsDueCountInMenuBar },
+                    set: { model.setShowsDueCountInMenuBar($0) }
+                )) {
+                    Text("Show overdue and due-today count")
+                    Text("The number of open tasks anywhere in the vault that are due today or earlier, next to the menu-bar icon. Hidden when it's zero.")
+                }
+            }
+
             Section("Window") {
                 Picker("Panel size", selection: Binding(
                     get: { model.windowSize },
