@@ -1,0 +1,24 @@
+{
+  "name": "tasks-engine",
+  "private": true,
+  "description": "Bundles the Obsidian Tasks plugin's query engine (git submodule in ./upstream) into one JavaScript file the macOS app runs in JavaScriptCore.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "boon-js": "^2.0.5",
+    "chrono-node": "2.3.9",
+    "eventemitter2": "^6.4.5",
+    "i18next": "^24.2.1",
+    "moment": "^2.31.0",
+    "mustache": "^4.2.0",
+    "mustache-validator": "^0.2.0",
+    "rrule": "^2.8.1",
+    "safe-regex2": "^5.1.1",
+    "tslib": "^2.8.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

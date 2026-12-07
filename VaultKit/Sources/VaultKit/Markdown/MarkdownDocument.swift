@@ -203,10 +203,10 @@ public struct MarkdownDocument: Equatable, Sendable {
 }
 
 public extension MarkdownDocument {
-    func indexedTasks() -> [(task: TaskItem, heading: String?, lineNumber: Int)] {
+    func indexedTasks() -> [(task: TaskItem, heading: String?, lineNumber: Int, line: String)] {
         let fenced = fencedLineFlags()
         var currentHeading: String?
-        var out: [(task: TaskItem, heading: String?, lineNumber: Int)] = []
+        var out: [(task: TaskItem, heading: String?, lineNumber: Int, line: String)] = []
         for (i, line) in lines.enumerated() {
             if fenced[i] { continue }
             if let h = parseHeading(line) {
@@ -214,7 +214,7 @@ public extension MarkdownDocument {
                 continue
             }
             if let item = TaskParser.parse(line: line) {
-                out.append((task: item, heading: currentHeading, lineNumber: i))
+                out.append((task: item, heading: currentHeading, lineNumber: i, line: line))
             }
         }
         return out

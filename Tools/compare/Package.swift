@@ -7,5 +7,8 @@ let package = Package(
     name: "compare",
     platforms: [.macOS(.v14)],
     dependencies: [.package(path: "../../VaultKit")],
-    targets: [.executableTarget(name: "vaultkit-dump", dependencies: ["VaultKit"])]
+    targets: [
+        .executableTarget(name: "vaultkit-dump", dependencies: ["VaultKit"]),
+        .executableTarget(name: "perf", dependencies: ["VaultKit"]),
+    ]
 )

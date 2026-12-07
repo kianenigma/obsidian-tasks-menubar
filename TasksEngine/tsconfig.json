@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "baseUrl": "./upstream/src",
+    "paths": { "*": ["./*"] },
+    "module": "ESNext",
+    "target": "es2020",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "importHelpers": true,
+    "verbatimModuleSyntax": true,
+    "strict": true
+  }
+}

@@ -31,7 +31,8 @@ public enum VaultScanner {
                     task: entry.task,
                     path: relative,
                     heading: entry.heading,
-                    lineNumber: entry.lineNumber
+                    lineNumber: entry.lineNumber,
+                    line: entry.line
                 ))
             }
         }
