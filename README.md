@@ -113,6 +113,7 @@ TasksEngine/   Builds the Tasks plugin's query engine (git submodule) into one J
 SampleVault/   A small vault with edge cases, used by `just run-sample` and for manual testing
 TestVault/     Fixture vault, opened in Obsidian, for comparing results against the real Tasks plugin
 Tools/compare/ The comparison tools (`just compare`, `just snapshot`, `just check-snapshots`)
+Design/        The app icon's source (AppIcon.svg); `just icon` renders it into MenuBar/Assets.xcassets
 docs/          Design notes and research
 ```
 

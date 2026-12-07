@@ -70,6 +70,10 @@ test-vault:
     done
     echo "Tasks $version installed in $dir. In Obsidian: Open folder as vault → $(pwd)/TestVault"
 
+# Render the app icon set (MenuBar/Assets.xcassets) from Design/AppIcon/AppIcon.svg
+icon:
+    swift Tools/icon/render.swift "{{justfile_directory()}}"
+
 # Rebuild the bundled Tasks plugin query engine (needs Node; source is the TasksEngine/upstream submodule)
 engine:
     git submodule update --init TasksEngine/upstream
