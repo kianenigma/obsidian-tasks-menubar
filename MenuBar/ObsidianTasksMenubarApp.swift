@@ -7,22 +7,31 @@ import SwiftUI
 /// macOS app has full file access and runs fine ad-hoc signed ("Sign to Run Locally").
 @main
 struct ObsidianTasksMenubarApp: App {
-    @StateObject private var model = MenuBarModel()
-
-    init() {
-        GlobalShortcut.install()
-    }
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarPanel(model: model)
+            MenuBarPanel(model: appDelegate.model)
         } label: {
-            MenuBarLabel(model: model)
+            MenuBarLabel(model: appDelegate.model)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(model: model)
+            SettingsView(model: appDelegate.model)
+        }
+    }
+}
+
+/// Owns the model (so launch-time work can reach it) and shows the welcome guide on first launch.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = MenuBarModel()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        GlobalShortcut.install()
+        if !model.hasSeenOnboarding {
+            OnboardingWindow.show(model: model)
         }
     }
 }

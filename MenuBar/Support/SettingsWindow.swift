@@ -1,23 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Opens the Settings window in front of other apps.
-///
-/// The app is an accessory (`LSUIElement`) app, and macOS won't bring an accessory app's window in
-/// front of the active app: `openSettings()` alone leaves Settings behind whatever was frontmost.
-/// So while Settings is open the app becomes a regular app (it gets a Dock icon and can be
-/// activated), and goes back to being an accessory when the window closes.
+/// Opens the Settings window in front of other apps (see `DockIcon` for why that takes work).
 @MainActor
 enum SettingsWindow {
     private static var closeObserver: NSObjectProtocol?
 
     static func open(_ openSettings: OpenSettingsAction) {
-        // The task panel floats above normal windows; close it so it doesn't cover Settings.
-        for window in NSApp.windows where window.className.contains("MenuBarExtraWindow") {
-            window.close()
-        }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        DockIcon.closeTaskPanel()
+        DockIcon.show(for: "settings")
         openSettings()
         // The window may only exist after `openSettings` returns; finish on the next pass.
         DispatchQueue.main.async {
@@ -36,7 +27,7 @@ enum SettingsWindow {
             MainActor.assumeIsolated {
                 if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
                 closeObserver = nil
-                NSApp.setActivationPolicy(.accessory)
+                DockIcon.release("settings")
             }
         }
     }

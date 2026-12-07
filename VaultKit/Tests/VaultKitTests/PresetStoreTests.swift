@@ -283,4 +283,14 @@ final class PresetStoreTests: XCTestCase {
         store.setVault("/Users/me/Other")
         XCTAssertTrue(PresetStore(defaults: d).showsDueCountInMenuBar, "a display preference, kept across vaults")
     }
+
+    func testOnboardingIsShownOnceAndSurvivesVaultChanges() {
+        let d = freshDefaults()
+        let store = PresetStore(defaults: d)
+        XCTAssertFalse(store.hasSeenOnboarding, "a new install sees the welcome guide")
+        store.markOnboardingSeen()
+        XCTAssertTrue(PresetStore(defaults: d).hasSeenOnboarding)
+        store.setVault("/Users/me/Other")
+        XCTAssertTrue(PresetStore(defaults: d).hasSeenOnboarding, "about the app, not the vault")
+    }
 }

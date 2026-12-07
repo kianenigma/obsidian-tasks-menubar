@@ -16,6 +16,8 @@ public final class PresetStore {
     public private(set) var allowJavaScriptQueries: Bool
     /// Show the number of overdue and due-today tasks next to the menu-bar icon. Off by default.
     public private(set) var showsDueCountInMenuBar: Bool
+    /// The welcome guide has been shown (and closed) once. It isn't shown again by itself.
+    public private(set) var hasSeenOnboarding: Bool
 
     private let defaults: UserDefaults
 
@@ -26,6 +28,7 @@ public final class PresetStore {
         static let windowSize = "windowSize"
         static let allowJavaScript = "allowJavaScriptQueries"
         static let dueCount = "showsDueCountInMenuBar"
+        static let onboarding = "hasSeenOnboarding"
         // Legacy single-config keys, migrated once on first launch.
         static let legacyFile = "selectedFile"
         static let legacyHeading = "selectedHeading"
@@ -38,6 +41,7 @@ public final class PresetStore {
             .flatMap(WindowSizePreset.init(rawValue:)) ?? .compact
         self.allowJavaScriptQueries = defaults.bool(forKey: Key.allowJavaScript)
         self.showsDueCountInMenuBar = defaults.bool(forKey: Key.dueCount)
+        self.hasSeenOnboarding = defaults.bool(forKey: Key.onboarding)
 
         let loaded = Self.loadPresets(from: defaults)
         self.presets = loaded
@@ -134,6 +138,11 @@ public final class PresetStore {
         persist()
     }
 
+    public func markOnboardingSeen() {
+        hasSeenOnboarding = true
+        persist()
+    }
+
     public func setActive(_ id: UUID) {
         guard presets.contains(where: { $0.id == id }) else { return }
         activePresetID = id
@@ -153,7 +162,7 @@ public final class PresetStore {
     // MARK: - Migration
 
     /// Every key `PresetStore` persists. Used to carry settings across a bundle-ID change.
-    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.allowJavaScript, Key.dueCount, Key.legacyFile, Key.legacyHeading]
+    static let persistedKeys = [Key.presets, Key.active, Key.vault, Key.windowSize, Key.allowJavaScript, Key.dueCount, Key.onboarding, Key.legacyFile, Key.legacyHeading]
 
     /// One-time copy of settings from an older preferences domain (e.g. a previous bundle ID) into
     /// `target`. Only runs when `target` has never been used, so it can't clobber newer settings.
@@ -206,6 +215,7 @@ public final class PresetStore {
         defaults.set(windowSize.rawValue, forKey: Key.windowSize)
         defaults.set(allowJavaScriptQueries, forKey: Key.allowJavaScript)
         defaults.set(showsDueCountInMenuBar, forKey: Key.dueCount)
+        defaults.set(hasSeenOnboarding, forKey: Key.onboarding)
     }
 
     private static func loadPresets(from defaults: UserDefaults) -> [Preset] {
