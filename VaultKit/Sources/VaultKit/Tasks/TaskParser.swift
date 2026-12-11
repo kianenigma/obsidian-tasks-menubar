@@ -7,7 +7,7 @@ public enum TaskParser {
     public static func parse(line: String) -> TaskItem? {
         guard let marker = matchMarker(line) else { return nil }
         var body = String(line[marker.bodyStart...])
-        var item = TaskItem(description: "", isDone: marker.isDone, statusSymbol: marker.statusSymbol)
+        var item = TaskItem(description: "", statusSymbol: marker.statusSymbol)
         extractTokens(into: &item, body: &body)
         extractTags(into: &item, body: &body)
         item.description = body.trimmingCharacters(in: .whitespaces)
@@ -15,7 +15,6 @@ public enum TaskParser {
     }
 
     private struct MarkerMatch {
-        let isDone: Bool
         let statusSymbol: String
         let bodyStart: String.Index
     }
@@ -36,13 +35,12 @@ public enum TaskParser {
         guard idx < line.endIndex else { return nil }
         let mark = line[idx]
         guard mark != "]" else { return nil } // reject empty `[]`
-        let isDone = (mark == "x" || mark == "X")
         idx = line.index(after: idx)
         guard idx < line.endIndex, line[idx] == "]" else { return nil }
         idx = line.index(after: idx)
         guard idx < line.endIndex, line[idx] == " " else { return nil }
         idx = line.index(after: idx)
-        return MarkerMatch(isDone: isDone, statusSymbol: String(mark), bodyStart: idx)
+        return MarkerMatch(statusSymbol: String(mark), bodyStart: idx)
     }
 
     private static let dateFormatter: DateFormatter = {

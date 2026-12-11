@@ -12,19 +12,24 @@ public struct VaultIndex: Equatable, Sendable {
     public var inlineTags: [String: [String]]
     /// Notes with at least one ```` ```tasks ```` query block (dashboards).
     public var queryNotes: Set<String>
+    /// The vault's Tasks plugin settings (its defaults when it has none). Task statuses in
+    /// `tasks` already follow them.
+    public var tasksPluginSettings: TasksPluginSettings
 
     public init(
         tasks: [IndexedTask] = [],
         files: [String] = [],
         frontmatter: [String: [String: FrontmatterValue]] = [:],
         inlineTags: [String: [String]] = [:],
-        queryNotes: Set<String> = []
+        queryNotes: Set<String> = [],
+        tasksPluginSettings: TasksPluginSettings = .defaults
     ) {
         self.tasks = tasks
         self.files = files
         self.frontmatter = frontmatter
         self.inlineTags = inlineTags
         self.queryNotes = queryNotes
+        self.tasksPluginSettings = tasksPluginSettings
     }
 }
 
@@ -51,10 +56,10 @@ extension VaultIndex {
 public enum VaultScanner {
     public static func index(root: URL) -> VaultIndex {
         let rootPath = root.standardizedFileURL.path
-        var index = VaultIndex()
+        var index = VaultIndex(tasksPluginSettings: TasksPluginSettings.load(vaultRoot: root))
         for url in markdownURLs(root: root) {
             let relative = relativePath(of: url, rootPath: rootPath)
-            guard let note = parseNote(at: url, relative: relative) else { continue }
+            guard let note = parseNote(at: url, relative: relative, settings: index.tasksPluginSettings) else { continue }
             index.add(note)
             index.tasks.append(contentsOf: note.tasks)
         }
@@ -97,7 +102,7 @@ public enum VaultScanner {
 
         var parsed: [String: ParsedNote] = [:]
         for relative in reparse {
-            if let note = parseNote(at: root.appendingPathComponent(relative), relative: relative) {
+            if let note = parseNote(at: root.appendingPathComponent(relative), relative: relative, settings: index.tasksPluginSettings) {
                 parsed[relative] = note
             } else {
                 gone.insert(relative)   // unreadable right now (e.g. mid-write): drop until it changes again
@@ -147,7 +152,7 @@ public enum VaultScanner {
         let hasTaskQueries: Bool
     }
 
-    private static func parseNote(at url: URL, relative: String) -> ParsedNote? {
+    private static func parseNote(at url: URL, relative: String, settings: TasksPluginSettings) -> ParsedNote? {
         guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         let document = MarkdownDocument(content: content)
         return ParsedNote(
@@ -156,8 +161,8 @@ public enum VaultScanner {
             inlineTags: document.inlineTags(),
             tasks: document.indexedTasks().map {
                 IndexedTask(
-                    task: $0.task, path: relative, heading: $0.heading, lineNumber: $0.lineNumber,
-                    line: $0.line, nestingLevel: $0.nestingLevel
+                    task: settings.applied(to: $0.task), path: relative, heading: $0.heading,
+                    lineNumber: $0.lineNumber, line: $0.line, nestingLevel: $0.nestingLevel
                 )
             },
             hasTaskQueries: !document.taskQueryBlocks().isEmpty

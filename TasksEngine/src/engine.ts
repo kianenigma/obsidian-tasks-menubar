@@ -6,6 +6,9 @@ import { TasksFile } from 'Scripting/TasksFile';
 import { EnableJsInTasksQueries } from 'Config/EnableJsInTasksQueries';
 import { InMemoryLocalStorageProvider } from 'Config/InMemoryLocalStorageProvider';
 import { initializeI18n } from 'i18n/i18n';
+import { getSettings, resetSettings, updateSettings } from 'Config/Settings';
+import { StatusSettings } from 'Config/StatusSettings';
+import { StatusRegistry } from 'Statuses/StatusRegistry';
 
 /** One task line, as found by the Swift side. */
 export interface InputTask {
@@ -74,9 +77,21 @@ function fileFor(path: string): TasksFile {
     return file;
 }
 
+/**
+ * Applies the vault's Tasks settings (what the plugin saves in its data.json), as the plugin's
+ * `loadSettings` does, or the defaults when there are none. Statuses must be set before task
+ * lines are parsed: they decide each task's status type.
+ */
+function applySettings(settingsJSON: string | null | undefined): void {
+    resetSettings();
+    if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
+    StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
+}
+
 /** Parses the vault's task lines once; later `runQuery` calls reuse them. */
-export function loadTasks(input: { tasks: InputTask[]; files?: InputFile[] }): number {
+export function loadTasks(input: { tasks: InputTask[]; files?: InputFile[]; settingsJSON?: string | null }): number {
     if (!ready) throw new Error('call initialise() first');
+    applySettings(input.settingsJSON);
     fileCache = new Map();
     fileInfoByPath = new Map((input.files ?? []).map((f) => [f.path, f]));
     loadedTasks = [];
