@@ -18,6 +18,11 @@ public struct TasksPluginSettings: Equatable, Sendable {
     /// Tasks → Settings → Global query: put before every query, unless it says
     /// `ignore global query`. Empty when there is none.
     public var globalQuery = ""
+    /// Tasks → Settings → Global filter: only checkbox lines containing this text are tasks.
+    /// Empty when there is none.
+    public var globalFilter = ""
+    /// Tasks → Settings → Remove global filter from description: show tasks without it.
+    public var removeGlobalFilter = false
     /// The settings JSON handed to the bundled engine, which applies it like the plugin does at
     /// load. Holds only the settings this app supports; nil means the plugin's defaults.
     public var engineJSON: String?
@@ -69,6 +74,13 @@ public struct TasksPluginSettings: Equatable, Sendable {
             forEngine["globalQuery"] = globalQuery
         }
 
+        if let globalFilter = root["globalFilter"] as? String, !globalFilter.isEmpty {
+            settings.globalFilter = globalFilter
+            settings.removeGlobalFilter = root["removeGlobalFilter"] as? Bool ?? false
+            forEngine["globalFilter"] = globalFilter
+            forEngine["removeGlobalFilter"] = settings.removeGlobalFilter
+        }
+
         if !forEngine.isEmpty,
            let json = try? JSONSerialization.data(withJSONObject: forEngine, options: [.sortedKeys]) {
             settings.engineJSON = String(decoding: json, as: UTF8.self)
@@ -87,10 +99,30 @@ public struct TasksPluginSettings: Equatable, Sendable {
         }
     }
 
-    /// The task with its status set from these settings.
-    public func applied(to task: TaskItem) -> TaskItem {
+    /// The task as the plugin reads it under these settings (`Task.fromLine`), or nil when the
+    /// line isn't a task for the plugin because it lacks the global filter. Sets the status, drops
+    /// a tag equal to the global filter, and removes the filter word from the description when
+    /// *Remove global filter from description* is on (as the plugin does when showing a task).
+    /// - Parameter line: the task's markdown line; `task` is what `TaskParser` made of it.
+    public func task(_ task: TaskItem, line: String) -> TaskItem? {
         var task = task
+        if !globalFilter.isEmpty {
+            guard let body = TaskParser.body(of: line), body.contains(globalFilter) else { return nil }
+            task.tags.removeAll { "#" + $0 == globalFilter }
+            if removeGlobalFilter { task.description = Self.removeWord(globalFilter, from: task.description) }
+        }
         task.status = status(for: task.statusSymbol)
         return task
+    }
+
+    /// The plugin's `GlobalFilter.removeAsWordFrom`: drops `word` where it stands alone.
+    static func removeWord(_ word: String, from description: String) -> String {
+        let escaped = NSRegularExpression.escapedPattern(for: word)
+        guard let regex = try? NSRegularExpression(pattern: "(^|\\s)" + escaped + "($|\\s)") else { return description }
+        let range = NSRange(description.startIndex..., in: description)
+        guard regex.firstMatch(in: description, range: range) != nil else { return description }
+        var result = regex.stringByReplacingMatches(in: description, range: range, withTemplate: "$1$2")
+        if let doubleSpace = result.range(of: "  ") { result.replaceSubrange(doubleSpace, with: " ") }
+        return result.trimmingCharacters(in: .whitespaces)
     }
 }

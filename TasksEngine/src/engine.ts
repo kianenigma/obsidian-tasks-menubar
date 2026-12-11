@@ -10,6 +10,7 @@ import { getSettings, resetSettings, updateSettings } from 'Config/Settings';
 import { StatusSettings } from 'Config/StatusSettings';
 import { StatusRegistry } from 'Statuses/StatusRegistry';
 import { GlobalQuery } from 'Config/GlobalQuery';
+import { GlobalFilter } from 'Config/GlobalFilter';
 
 /** One task line, as found by the Swift side. */
 export interface InputTask {
@@ -88,6 +89,9 @@ function applySettings(settingsJSON: string | null | undefined): void {
     if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
     StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
     GlobalQuery.getInstance().set(getSettings().globalQuery);
+    // Task.fromLine skips lines without the global filter, as in Obsidian.
+    GlobalFilter.getInstance().set(getSettings().globalFilter);
+    GlobalFilter.getInstance().setRemoveGlobalFilter(getSettings().removeGlobalFilter);
 }
 
 /** Parses the vault's task lines once; later `runQuery` calls reuse them. */

@@ -71,7 +71,7 @@ final class TasksPluginSettingsTests: XCTestCase {
         for settings in [TasksPluginSettings.defaults, try XCTUnwrap(TasksPluginSettings.parse(Data(Self.dataJSON.utf8)))] {
             let tasks = symbols.enumerated().map { i, symbol in
                 let line = "- [\(symbol)] Task \(i)"
-                return IndexedTask(task: settings.applied(to: TaskParser.parse(line: line)!), path: "Inbox.md", heading: nil, lineNumber: i, line: line)
+                return IndexedTask(task: settings.task(TaskParser.parse(line: line)!, line: line)!, path: "Inbox.md", heading: nil, lineNumber: i, line: line)
             }
             let engine = try TasksPluginEngine()
             let vault = VaultIndex(tasks: tasks, tasksPluginSettings: settings)
