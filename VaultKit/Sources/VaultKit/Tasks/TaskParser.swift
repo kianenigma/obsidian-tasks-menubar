@@ -20,17 +20,25 @@ public enum TaskParser {
         let bodyStart: String.Index
     }
 
-    /// Matches `[-*+] [<status>] ` where `<status>` is any single character.
-    /// Obsidian Tasks treats the status character freely (` `, `x`, `/`, `-`, custom letters);
-    /// we accept any so a `[/]` in-progress or `[-]` cancelled task is still recognised.
+    /// Matches `<marker> [<status>] ` like the Tasks plugin's `taskRegex`: optional indentation and
+    /// `>` (a task in a blockquote or callout), a `-`, `*`, `+`, `1.` or `1)` list marker, one or
+    /// more spaces, then the checkbox. `<status>` is any single character: Obsidian Tasks treats
+    /// it freely (` `, `x`, `/`, `-`, custom letters).
     /// The required space after `]` is what keeps this from matching markdown links like `- [text](url)`.
     private static func matchMarker(_ line: String) -> MarkerMatch? {
         var idx = line.startIndex
-        while idx < line.endIndex, line[idx].isWhitespace { idx = line.index(after: idx) }
-        guard idx < line.endIndex, "-*+".contains(line[idx]) else { return nil }
-        idx = line.index(after: idx)
+        while idx < line.endIndex, line[idx].isWhitespace || line[idx] == ">" { idx = line.index(after: idx) }
+        guard idx < line.endIndex else { return nil }
+        if "-*+".contains(line[idx]) {
+            idx = line.index(after: idx)
+        } else {
+            let digitsStart = idx
+            while idx < line.endIndex, line[idx].isASCII, line[idx].isNumber { idx = line.index(after: idx) }
+            guard idx > digitsStart, idx < line.endIndex, line[idx] == "." || line[idx] == ")" else { return nil }
+            idx = line.index(after: idx)
+        }
         guard idx < line.endIndex, line[idx] == " " else { return nil }
-        idx = line.index(after: idx)
+        while idx < line.endIndex, line[idx] == " " { idx = line.index(after: idx) }
         guard idx < line.endIndex, line[idx] == "[" else { return nil }
         idx = line.index(after: idx)
         guard idx < line.endIndex else { return nil }

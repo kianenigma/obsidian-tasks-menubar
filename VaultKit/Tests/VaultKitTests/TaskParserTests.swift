@@ -9,6 +9,28 @@ final class TaskParserTests: XCTestCase {
         XCTAssertNil(TaskParser.parse(line: ""))
     }
 
+    /// Issue #49: like the Tasks plugin's `taskRegex`, tasks in numbered lists and in blockquotes
+    /// or callouts are tasks too.
+    func testNumberedListAndQuotedTasks() {
+        XCTAssertEqual(TaskParser.parse(line: "1. [ ] Do first step")?.description, "Do first step")
+        XCTAssertEqual(TaskParser.parse(line: "12) [x] Done step")?.isDone, true)
+        XCTAssertEqual(TaskParser.parse(line: "    3. [ ] Nested numbered")?.description, "Nested numbered")
+        XCTAssertEqual(TaskParser.parse(line: "> - [ ] In a quote")?.description, "In a quote")
+        XCTAssertEqual(TaskParser.parse(line: ">- [ ] Quote without space")?.description, "Quote without space")
+        XCTAssertEqual(TaskParser.parse(line: "> > 1. [/] Nested quote")?.statusSymbol, "/")
+        XCTAssertEqual(TaskParser.parse(line: ">     - [ ] Subtask in a callout ⏫")?.priority, .high)
+        XCTAssertEqual(TaskParser.parse(line: "-   [ ] Extra spaces after the marker")?.description, "Extra spaces after the marker")
+    }
+
+    func testRejectsLinesThatAreNotTasksForThePluginEither() {
+        XCTAssertNil(TaskParser.parse(line: "1.[ ] no space after the number"))
+        XCTAssertNil(TaskParser.parse(line: "a. [ ] letter marker"))
+        XCTAssertNil(TaskParser.parse(line: "-[ ] no space after the dash"))
+        XCTAssertNil(TaskParser.parse(line: "> plain quote"))
+        XCTAssertNil(TaskParser.parse(line: "> [!todo] Callout title"))
+        XCTAssertNil(TaskParser.parse(line: "1. plain numbered item"))
+    }
+
     func testPlainOpenAndDoneTasks() {
         let open = TaskParser.parse(line: "- [ ] Buy milk")
         XCTAssertEqual(open?.description, "Buy milk")

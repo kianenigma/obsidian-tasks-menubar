@@ -260,17 +260,24 @@ public extension MarkdownDocument {
     /// isn't a list item. A list item is nested under the closest list item above it that is
     /// indented less (a tab counts as 4 spaces), so a subtask under a plain bullet counts as
     /// nested too. Blank lines and indented continuation text don't end a list; an unindented
-    /// paragraph, a heading or a code block does.
+    /// paragraph, a heading or a code block does. Inside a blockquote or callout (`> - [ ] …`)
+    /// nesting is measured after the `>` markers; moving into or out of a quote starts over.
     func listNestingLevels() -> [Int?] {
         let fenced = fencedLineFlags()
         var levels = [Int?](repeating: nil, count: lines.count)
         var open: [Int] = []   // indents of the list items that enclose the current line
-        for (i, line) in lines.enumerated() {
+        var openQuoteDepth = 0
+        for (i, fullLine) in lines.enumerated() {
             if fenced[i] {
-                if Self.indentWidth(of: line) == 0 { open = [] }
+                if Self.indentWidth(of: fullLine) == 0 { open = [] }
                 continue
             }
+            let (quoteDepth, line) = Self.unquoted(fullLine)
             guard !line.allSatisfy(\.isWhitespace) else { continue }
+            if quoteDepth != openQuoteDepth {
+                open = []
+                openQuoteDepth = quoteDepth
+            }
             let indent = Self.indentWidth(of: line)
             if Self.isListItem(line) {
                 while let last = open.last, last >= indent { open.removeLast() }
@@ -285,6 +292,20 @@ public extension MarkdownDocument {
 }
 
 extension MarkdownDocument {
+    /// How many blockquote markers (`>`, as in a callout) start the line, and the rest of it.
+    static func unquoted(_ line: String) -> (depth: Int, rest: String) {
+        var rest = Substring(line)
+        var depth = 0
+        while true {
+            let afterIndent = rest.drop { $0 == " " }
+            guard rest.count - afterIndent.count <= 3, afterIndent.first == ">" else { break }
+            rest = afterIndent.dropFirst()
+            if rest.first == " " { rest = rest.dropFirst() }
+            depth += 1
+        }
+        return (depth, String(rest))
+    }
+
     static func indentWidth(of line: String) -> Int {
         var width = 0
         for c in line {
