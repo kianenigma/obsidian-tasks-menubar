@@ -137,6 +137,27 @@ final class TaskListBuilderTests: XCTestCase {
         ])
     }
 
+    /// Issue #47: a `tasks` block in a callout runs like any other.
+    func testQueryBlocksInCalloutsRun() throws {
+        let note = """
+        > [!todo] High priority
+        > ```tasks
+        > not done
+        > priority is high
+        > ```
+        """
+        let lines = ["- [ ] Ship it ⏫", "- [ ] Later 🔽"]
+        let tasks = lines.enumerated().map { i, line in
+            IndexedTask(task: TaskParser.parse(line: line)!, path: "Work.md", heading: nil, lineNumber: i, line: line)
+        }
+        let result = TaskListBuilder.build(
+            content: note, filePath: "Dashboard.md", vault: VaultIndex(tasks: tasks),
+            onlyHeading: nil, engine: try TasksPluginEngine()
+        )
+        XCTAssertEqual(describe(result.items), ["group:"])
+        XCTAssertEqual(result.count, 1)
+    }
+
     func testQueryBlocksWithoutAnEngineShowAnError() {
         let note = "```tasks\nnot done\n```"
         let result = TaskListBuilder.build(content: note, filePath: "D.md", vault: VaultIndex(), onlyHeading: nil, engine: nil, engineError: "boom")
