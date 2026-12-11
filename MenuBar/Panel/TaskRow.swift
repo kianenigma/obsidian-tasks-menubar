@@ -97,8 +97,9 @@ struct TaskRow: View {
         switch item.status {
         case .todo: return "square"
         case .inProgress: return "circle.lefthalf.filled"
+        case .onHold: return "pause.circle"
         case .done: return "checkmark.square.fill"
-        case .cancelled: return "xmark.square"
+        case .cancelled, .nonTask: return "xmark.square"
         }
     }
 
@@ -106,8 +107,10 @@ struct TaskRow: View {
         switch item.status {
         case .todo: return "To do"
         case .inProgress: return "In progress"
+        case .onHold: return "On hold"
         case .done: return "Done"
         case .cancelled: return "Cancelled"
+        case .nonTask: return "Not a task"
         }
     }
 

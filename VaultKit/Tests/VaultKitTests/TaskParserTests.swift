@@ -17,15 +17,17 @@ final class TaskParserTests: XCTestCase {
         let done = TaskParser.parse(line: "- [x] Buy milk")
         XCTAssertEqual(done?.isDone, true)
 
-        let doneUpper = TaskParser.parse(line: "- [X] Buy milk")
-        XCTAssertEqual(doneUpper?.isDone, true)
+        // The Tasks plugin's default statuses don't include `X`: it's an unknown status, to do (#50).
+        let upper = TaskParser.parse(line: "- [X] Buy milk")
+        XCTAssertEqual(upper?.isDone, false)
+        XCTAssertEqual(upper?.isActionable, true)
     }
 
     func testStatusFollowsTheCheckbox() {
         XCTAssertEqual(TaskParser.parse(line: "- [ ] a")?.status, .todo)
         XCTAssertEqual(TaskParser.parse(line: "- [/] a")?.status, .inProgress)
         XCTAssertEqual(TaskParser.parse(line: "- [x] a")?.status, .done)
-        XCTAssertEqual(TaskParser.parse(line: "- [X] a")?.status, .done)
+        XCTAssertEqual(TaskParser.parse(line: "- [X] a")?.status, .todo, "unknown to the plugin's default statuses (#50)")
         XCTAssertEqual(TaskParser.parse(line: "- [-] a")?.status, .cancelled)
         XCTAssertEqual(TaskParser.parse(line: "- [?] a")?.status, .todo, "custom symbols count as to do, like the plugin's default")
     }

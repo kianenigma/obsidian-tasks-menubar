@@ -30,10 +30,12 @@ public enum TaskPriority: String, Codable, CaseIterable, Sendable {
 
 public struct TaskItem: Equatable, Hashable, Codable, Sendable {
     public var description: String
-    public var isDone: Bool
     /// The raw character inside the checkbox brackets (Obsidian Tasks "status symbol").
-    /// ` ` = to-do, `x`/`X` = done, `/` = in progress, `-` = cancelled, anything else = a custom status.
+    /// What it means is `status`: see `TasksPluginSettings.status(for:)`.
     public var statusSymbol: String
+    /// What the checkbox means, like the Tasks plugin's status type. Set from the plugin's
+    /// status settings (`TasksPluginSettings`) when the vault has them, else from its defaults.
+    public var status: Status
     public var priority: TaskPriority?
     public var dueDate: Date?
     public var scheduledDate: Date?
@@ -47,6 +49,7 @@ public struct TaskItem: Equatable, Hashable, Codable, Sendable {
         description: String,
         isDone: Bool = false,
         statusSymbol: String? = nil,
+        status: Status? = nil,
         priority: TaskPriority? = nil,
         dueDate: Date? = nil,
         scheduledDate: Date? = nil,
@@ -57,8 +60,9 @@ public struct TaskItem: Equatable, Hashable, Codable, Sendable {
         tags: [String] = []
     ) {
         self.description = description
-        self.isDone = isDone
-        self.statusSymbol = statusSymbol ?? (isDone ? "x" : " ")
+        let symbol = statusSymbol ?? (isDone ? "x" : " ")
+        self.statusSymbol = symbol
+        self.status = status ?? TasksPluginSettings.defaults.status(for: symbol)
         self.priority = priority
         self.dueDate = dueDate
         self.scheduledDate = scheduledDate
@@ -69,26 +73,25 @@ public struct TaskItem: Equatable, Hashable, Codable, Sendable {
         self.tags = tags
     }
 
-    /// True for cancelled (`-`) tasks — completed in the sense that they no longer need doing,
-    /// but distinct from a checked-off `done` task.
-    public var isCancelled: Bool { statusSymbol == "-" }
-
-    /// True when the task still needs attention (not done and not cancelled).
-    public var isActionable: Bool { !isDone && !isCancelled }
-
-    /// What the checkbox means, for drawing it. A query without `not done` returns done and
-    /// cancelled tasks too, and they must not look open.
-    public enum Status: Equatable, Sendable {
-        case todo, inProgress, done, cancelled
+    /// The Tasks plugin's status types (`StatusType`), without its internal `EMPTY`.
+    public enum Status: String, Codable, Equatable, Hashable, Sendable, CaseIterable {
+        case todo = "TODO"
+        case inProgress = "IN_PROGRESS"
+        case onHold = "ON_HOLD"
+        case done = "DONE"
+        case cancelled = "CANCELLED"
+        case nonTask = "NON_TASK"
     }
 
-    /// The task's status, read from its checkbox like the Tasks plugin's default statuses:
-    /// `x`/`X` done, `-` cancelled, `/` in progress, anything else to do.
-    public var status: Status {
-        if isDone { return .done }
-        if isCancelled { return .cancelled }
-        return statusSymbol == "/" ? .inProgress : .todo
-    }
+    /// Checked off (status type DONE).
+    public var isDone: Bool { status == .done }
+
+    /// Cancelled (status type CANCELLED): no longer needs doing, but not checked off.
+    public var isCancelled: Bool { status == .cancelled }
+
+    /// True when the task still needs attention: what the Tasks plugin's `not done` matches
+    /// (its `Task.isDone` counts DONE, CANCELLED and NON_TASK as done).
+    public var isActionable: Bool { status == .todo || status == .inProgress || status == .onHold }
 }
 
 /// A task paired with its 0-based line number in a markdown file — the line number doubles as a

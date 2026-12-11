@@ -30009,6 +30009,14 @@ The following presets are defined in the Tasks settings:
       )
     }
   };
+  var POSTPONE_DATE_FIELD_VALUES = [
+    "due-scheduled-start",
+    "scheduled-due-start",
+    "start-scheduled-due",
+    "due",
+    "scheduled",
+    "start"
+  ];
   var DEFAULT_POSTPONE_DATE_FIELD_OPTION = "due-scheduled-start";
   var defaultSettings = {
     presets: defaultPresets,
@@ -30094,8 +30102,43 @@ The following presets are defined in the Tasks settings:
     });
     return { ...settings };
   };
+  var updateSettings = (newSettings) => {
+    const migratedSettings = migrateSettings(newSettings);
+    settings = { ...settings, ...migratedSettings };
+    return getSettings();
+  };
+  var resetSettings = () => {
+    settings = JSON.parse(JSON.stringify(defaultSettings));
+    return settings;
+  };
   function getUserSelectedTaskFormat() {
     return TASK_FORMATS[getSettings().taskFormat];
+  }
+  function migrateSettings(loadedSettings) {
+    const migratedSettings = { ...loadedSettings };
+    const postpone = migratedSettings.postpone;
+    if (postpone && typeof postpone === "object" && "dateField" in postpone) {
+      const dateField = postpone.dateField;
+      if (typeof dateField !== "string" || !POSTPONE_DATE_FIELD_VALUES.includes(dateField)) {
+        postpone.dateField = DEFAULT_POSTPONE_DATE_FIELD_OPTION;
+      }
+    }
+    if ("includes" in migratedSettings && !("presets" in migratedSettings)) {
+      migratedSettings.presets = migratedSettings.includes;
+      delete migratedSettings.includes;
+    }
+    const oldDefaultFeatures = { INTERNAL_TESTING_ENABLED_BY_DEFAULT: true };
+    if (JSON.stringify(migratedSettings.features) === JSON.stringify(oldDefaultFeatures)) {
+      delete migratedSettings.features;
+    }
+    const oldDefaultGeneralSettings = {};
+    if (JSON.stringify(migratedSettings.generalSettings) === JSON.stringify(oldDefaultGeneralSettings)) {
+      delete migratedSettings.generalSettings;
+    }
+    if (migratedSettings.headingOpened !== void 0) {
+      delete migratedSettings.headingOpened;
+    }
+    return migratedSettings;
   }
 
   // upstream/src/Layout/QueryLayoutOptions.ts
@@ -35221,8 +35264,14 @@ ${statement.explainStatement("    ")}
     }
     return file;
   }
+  function applySettings(settingsJSON) {
+    resetSettings();
+    if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
+    StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
+  }
   function loadTasks(input) {
     if (!ready) throw new Error("call initialise() first");
+    applySettings(input.settingsJSON);
     fileCache = /* @__PURE__ */ new Map();
     fileInfoByPath = new Map((input.files ?? []).map((f) => [f.path, f]));
     loadedTasks = [];

@@ -116,8 +116,13 @@ public final class VaultWatcher {
                 needsRescan = true
                 continue
             }
-            guard let relative = relativePath(path), !relative.isEmpty,
-                  !VaultScanner.isHidden(relative) else { continue }
+            guard let relative = relativePath(path), !relative.isEmpty else { continue }
+            if relative == TasksPluginSettings.relativePath {
+                // The Tasks settings changed (statuses, …): every task may read differently.
+                needsRescan = true
+                continue
+            }
+            guard !VaultScanner.isHidden(relative) else { continue }
             let isDirectory = flag & kFSEventStreamEventFlagItemIsDir != 0
             if isDirectory || VaultScanner.isMarkdown(relative) {
                 pending.insert(relative)
