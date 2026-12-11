@@ -22,17 +22,19 @@ struct TaskRow: View {
         Button(action: onOpen) {
             HStack(spacing: 6) {
                 Image(systemName: symbolName)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(isClosed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
                     .font(.callout)
                 Text(item.description)
                     .font(.body)
+                    .strikethrough(isClosed)
+                    .foregroundStyle(isClosed ? .secondary : .primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if let priority = item.priority {
-                    Text(priority.emoji).font(.caption).fixedSize()
+                    Text(priority.emoji).font(.caption).fixedSize().opacity(isClosed ? 0.5 : 1)
                 }
                 ForEach(dates, id: \.kind) { date in
-                    DateLabel(date: date, now: now)
+                    DateLabel(date: date, now: now, isPlain: isClosed)
                 }
                 Spacer(minLength: 6)
                 trailingMetadata
@@ -88,8 +90,25 @@ struct TaskRow: View {
         isHighlighted ? Color.accentColor.opacity(0.2) : Color.clear
     }
 
+    /// Done or cancelled: a query without `not done` lists these too, so they must not look open.
+    private var isClosed: Bool { !item.isActionable }
+
     private var symbolName: String {
-        item.statusSymbol == "/" ? "circle.lefthalf.filled" : "square"
+        switch item.status {
+        case .todo: return "square"
+        case .inProgress: return "circle.lefthalf.filled"
+        case .done: return "checkmark.square.fill"
+        case .cancelled: return "xmark.square"
+        }
+    }
+
+    private var statusName: String {
+        switch item.status {
+        case .todo: return "To do"
+        case .inProgress: return "In progress"
+        case .done: return "Done"
+        case .cancelled: return "Cancelled"
+        }
     }
 
     /// Start, scheduled and due, in the order the Tasks plugin shows them.
@@ -102,7 +121,7 @@ struct TaskRow: View {
     }
 
     private var accessibilityLabel: String {
-        var parts = [item.statusSymbol == "/" ? "In progress" : "To do", item.description]
+        var parts = [statusName, item.description]
         if let priority = item.priority { parts.append("\(priority.label.lowercased()) priority") }
         parts += dates.map { date in
             let relative = RelativeDate.describe(date.date, as: date.kind.relativeKind, now: now)
@@ -173,20 +192,24 @@ private struct TrailingLabel: View {
 private struct DateLabel: View {
     let date: TaskDate
     let now: Date
+    /// A done or cancelled task's dates: the plain date ("Dec 5"), not "3 days overdue", and no
+    /// red or today highlight.
+    var isPlain = false
 
     var body: some View {
         let relative = RelativeDate.describe(date.date, as: date.kind.relativeKind, now: now)
         HStack(spacing: 2) {
             Image(systemName: date.kind.symbol).imageScale(.small)
-            Text(relative.text)
+            Text(isPlain ? MenuBarDate.short(date.date) : relative.text)
         }
-        .font(.caption.weight(relative.isOverdue || (date.kind == .due && relative.isToday) ? .semibold : .regular))
+        .font(.caption.weight(!isPlain && (relative.isOverdue || (date.kind == .due && relative.isToday)) ? .semibold : .regular))
         .foregroundStyle(color(relative))
         .fixedSize()
         .help("\(date.kind.spokenName.capitalized) \(MenuBarDate.spoken(date.date))")
     }
 
     private func color(_ relative: RelativeDate.Description) -> AnyShapeStyle {
+        if isPlain { return AnyShapeStyle(.tertiary) }
         if relative.isOverdue { return AnyShapeStyle(Color.red) }
         if date.kind == .due, relative.isToday { return AnyShapeStyle(.tint) }
         return AnyShapeStyle(.secondary)
@@ -203,5 +226,16 @@ enum MenuBarDate {
         return formatter
     }()
 
+    private static let shortFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMM d"
+        return formatter
+    }()
+
     static func spoken(_ date: Date) -> String { spokenFormatter.string(from: date) }
+
+    /// "Dec 5", for dates that need no "overdue" or "in 3 days".
+    static func short(_ date: Date) -> String { shortFormatter.string(from: date) }
 }

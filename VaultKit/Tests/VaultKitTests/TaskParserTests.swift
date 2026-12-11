@@ -21,6 +21,15 @@ final class TaskParserTests: XCTestCase {
         XCTAssertEqual(doneUpper?.isDone, true)
     }
 
+    func testStatusFollowsTheCheckbox() {
+        XCTAssertEqual(TaskParser.parse(line: "- [ ] a")?.status, .todo)
+        XCTAssertEqual(TaskParser.parse(line: "- [/] a")?.status, .inProgress)
+        XCTAssertEqual(TaskParser.parse(line: "- [x] a")?.status, .done)
+        XCTAssertEqual(TaskParser.parse(line: "- [X] a")?.status, .done)
+        XCTAssertEqual(TaskParser.parse(line: "- [-] a")?.status, .cancelled)
+        XCTAssertEqual(TaskParser.parse(line: "- [?] a")?.status, .todo, "custom symbols count as to do, like the plugin's default")
+    }
+
     func testAllListMarkers() {
         XCTAssertEqual(TaskParser.parse(line: "- [ ] dash")?.description, "dash")
         XCTAssertEqual(TaskParser.parse(line: "* [ ] star")?.description, "star")

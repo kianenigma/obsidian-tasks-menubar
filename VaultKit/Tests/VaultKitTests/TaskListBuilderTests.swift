@@ -107,6 +107,36 @@ final class TaskListBuilderTests: XCTestCase {
         XCTAssertEqual(result.count, 2, "both blocks show the same two tasks; each counts once")
     }
 
+    /// Issue #45: a query without `not done` lists done subtasks as well; they keep their done
+    /// status, so the panel can draw them checked rather than as open tasks.
+    func testQueryResultsKeepDoneAndCancelledStatusOfNestedTasks() throws {
+        let foo = """
+        - [ ] Parent ⏫
+            - [x] Done child ⏫ ✅ 2026-12-01
+            - [ ] Open child 🔼
+                - [x] Done grandchild 🔽
+        - Plain bullet
+            - [x] Done under a bullet ⏫
+        - [-] Cancelled 🔼
+        """
+        let tasks = MarkdownDocument(content: foo).indexedTasks().map {
+            IndexedTask(task: $0.task, path: "Foo.md", heading: $0.heading, lineNumber: $0.lineNumber, line: $0.line, nestingLevel: $0.nestingLevel)
+        }
+        let dashboard = "```tasks\npath includes Foo\npriority is not none\ngroup by priority\n```"
+        let result = TaskListBuilder.build(
+            content: dashboard, filePath: "Dashboard.md", vault: VaultIndex(tasks: tasks),
+            onlyHeading: nil, engine: try TasksPluginEngine()
+        )
+        let shown = result.items.flatMap { item -> [String] in
+            guard case .group(_, let tasks) = item else { return [] }
+            return tasks.map { "\($0.task.description): \($0.task.status)" }
+        }
+        XCTAssertEqual(Set(shown), [
+            "Parent: todo", "Done child: done", "Open child: todo", "Done grandchild: done",
+            "Done under a bullet: done", "Cancelled: cancelled",
+        ])
+    }
+
     func testQueryBlocksWithoutAnEngineShowAnError() {
         let note = "```tasks\nnot done\n```"
         let result = TaskListBuilder.build(content: note, filePath: "D.md", vault: VaultIndex(), onlyHeading: nil, engine: nil, engineError: "boom")

@@ -75,6 +75,20 @@ public struct TaskItem: Equatable, Hashable, Codable, Sendable {
 
     /// True when the task still needs attention (not done and not cancelled).
     public var isActionable: Bool { !isDone && !isCancelled }
+
+    /// What the checkbox means, for drawing it. A query without `not done` returns done and
+    /// cancelled tasks too, and they must not look open.
+    public enum Status: Equatable, Sendable {
+        case todo, inProgress, done, cancelled
+    }
+
+    /// The task's status, read from its checkbox like the Tasks plugin's default statuses:
+    /// `x`/`X` done, `-` cancelled, `/` in progress, anything else to do.
+    public var status: Status {
+        if isDone { return .done }
+        if isCancelled { return .cancelled }
+        return statusSymbol == "/" ? .inProgress : .todo
+    }
 }
 
 /// A task paired with its 0-based line number in a markdown file — the line number doubles as a
