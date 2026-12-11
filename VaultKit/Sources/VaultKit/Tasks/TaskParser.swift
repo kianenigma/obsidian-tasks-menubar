@@ -14,6 +14,12 @@ public enum TaskParser {
         return item
     }
 
+    /// The text after a task line's checkbox (what the Tasks plugin calls its body), or nil when
+    /// the line isn't a task line.
+    static func body(of line: String) -> Substring? {
+        matchMarker(line).map { line[$0.bodyStart...] }
+    }
+
     private struct MarkerMatch {
         let statusSymbol: String
         let bodyStart: String.Index

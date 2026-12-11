@@ -35315,6 +35315,8 @@ ${statement.explainStatement("    ")}
     if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
     StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
     GlobalQuery.getInstance().set(getSettings().globalQuery);
+    GlobalFilter.getInstance().set(getSettings().globalFilter);
+    GlobalFilter.getInstance().setRemoveGlobalFilter(getSettings().removeGlobalFilter);
   }
   function loadTasks(input) {
     if (!ready) throw new Error("call initialise() first");
