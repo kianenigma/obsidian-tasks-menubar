@@ -35242,6 +35242,52 @@ ${statement.explainStatement("    ")}
     }
   };
 
+  // upstream/src/Config/GlobalQuery.ts
+  var _GlobalQuery = class _GlobalQuery {
+    /**
+     * Creates an instance of Global Query object.
+     *
+     * Code in the plugin should use {@link getInstance} to access the Global Query services.
+     */
+    constructor(source = _GlobalQuery.empty) {
+      this._source = source;
+    }
+    /**
+     * Provides access to the single global instance of the Global Query.
+     * This should be used in the plugin code.
+     */
+    static getInstance() {
+      if (!_GlobalQuery.instance) {
+        _GlobalQuery.instance = new _GlobalQuery();
+      }
+      return _GlobalQuery.instance;
+    }
+    set(source) {
+      this._source = source;
+    }
+    reset() {
+      this._source = _GlobalQuery.empty;
+    }
+    /**
+     * Returns {@link Query} object with the Global Query
+     * @param tasksFile
+     */
+    query(tasksFile = void 0) {
+      const query = new Query(this._source, tasksFile);
+      query.removeIllegalGlobalQueryInstructions();
+      return query;
+    }
+    /**
+     * Returns true if the Global Query contains characters except line breaks and spaces.
+     *
+     */
+    hasInstructions() {
+      return this._source.trim() !== _GlobalQuery.empty;
+    }
+  };
+  _GlobalQuery.empty = "";
+  var GlobalQuery = _GlobalQuery;
+
   // src/engine.ts
   var ready = false;
   async function initialise() {
@@ -35268,6 +35314,7 @@ ${statement.explainStatement("    ")}
     resetSettings();
     if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
     StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
+    GlobalQuery.getInstance().set(getSettings().globalQuery);
   }
   function loadTasks(input) {
     if (!ready) throw new Error("call initialise() first");
@@ -35289,7 +35336,9 @@ ${statement.explainStatement("    ")}
     EnableJsInTasksQueries.initialise(storage);
     EnableJsInTasksQueries.getInstance().set(input.enableJavaScript === true);
     const tasks = loadedTasks;
-    const query = new Query(input.query, fileFor(input.queryFilePath));
+    const queryFile = fileFor(input.queryFilePath);
+    const blockQuery = new Query(input.query, queryFile);
+    const query = blockQuery.ignoreGlobalQuery ? blockQuery : GlobalQuery.getInstance().query(queryFile).append(blockQuery);
     const explanation = query.explainQuery();
     if (query.error !== void 0) {
       return { error: query.error, groups: [], totalTasksCount: 0, explanation };

@@ -15,6 +15,9 @@ public struct TasksPluginSettings: Equatable, Sendable {
 
     /// The core statuses then the custom ones, in the plugin's order (`StatusSettings.allStatuses`).
     public var statuses: [Status]
+    /// Tasks → Settings → Global query: put before every query, unless it says
+    /// `ignore global query`. Empty when there is none.
+    public var globalQuery = ""
     /// The settings JSON handed to the bundled engine, which applies it like the plugin does at
     /// load. Holds only the settings this app supports; nil means the plugin's defaults.
     public var engineJSON: String?
@@ -59,6 +62,11 @@ public struct TasksPluginSettings: Equatable, Sendable {
                 settings.statuses = core + custom
                 forEngine["statusSettings"] = statusSettings
             }
+        }
+
+        if let globalQuery = root["globalQuery"] as? String, !globalQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            settings.globalQuery = globalQuery
+            forEngine["globalQuery"] = globalQuery
         }
 
         if !forEngine.isEmpty,

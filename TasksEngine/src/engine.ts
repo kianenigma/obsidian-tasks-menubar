@@ -9,6 +9,7 @@ import { initializeI18n } from 'i18n/i18n';
 import { getSettings, resetSettings, updateSettings } from 'Config/Settings';
 import { StatusSettings } from 'Config/StatusSettings';
 import { StatusRegistry } from 'Statuses/StatusRegistry';
+import { GlobalQuery } from 'Config/GlobalQuery';
 
 /** One task line, as found by the Swift side. */
 export interface InputTask {
@@ -86,6 +87,7 @@ function applySettings(settingsJSON: string | null | undefined): void {
     resetSettings();
     if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
     StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
+    GlobalQuery.getInstance().set(getSettings().globalQuery);
 }
 
 /** Parses the vault's task lines once; later `runQuery` calls reuse them. */
@@ -112,7 +114,13 @@ export function runQuery(input: RunInput): RunOutput {
     EnableJsInTasksQueries.getInstance().set(input.enableJavaScript === true);
     const tasks = loadedTasks;
 
-    const query = new Query(input.query, fileFor(input.queryFilePath));
+    // Like the plugin's getQueryForQueryRenderer: the global query (Tasks → Settings) goes
+    // first, unless the block says `ignore global query`.
+    const queryFile = fileFor(input.queryFilePath);
+    const blockQuery = new Query(input.query, queryFile);
+    const query = blockQuery.ignoreGlobalQuery
+        ? blockQuery
+        : GlobalQuery.getInstance().query(queryFile).append(blockQuery);
     const explanation = query.explainQuery();
     if (query.error !== undefined) {
         return { error: query.error, groups: [], totalTasksCount: 0, explanation };
