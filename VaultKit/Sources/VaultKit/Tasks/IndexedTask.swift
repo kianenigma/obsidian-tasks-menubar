@@ -16,10 +16,11 @@ public struct IndexedTask: Equatable, Sendable, Identifiable {
 
     public var id: String { "\(path):\(lineNumber)" }
 
-    /// The task's markdown line without its indentation, for copying: `- [ ] Call Sam 📅 2026-12-08`.
-    /// Rebuilt from the parsed task when the original line isn't known.
+    /// The task's markdown line without its indentation or blockquote/callout `>` markers, for
+    /// copying: `- [ ] Call Sam 📅 2026-12-08`. Rebuilt from the parsed task when the original
+    /// line isn't known.
     public var markdownLine: String {
-        let trimmed = line.drop { $0 == " " || $0 == "\t" }
+        let trimmed = line.drop { $0 == " " || $0 == "\t" || $0 == ">" }
         return trimmed.isEmpty ? TaskRenderer.render(task) : String(trimmed)
     }
 

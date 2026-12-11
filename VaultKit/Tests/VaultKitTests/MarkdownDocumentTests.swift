@@ -172,6 +172,19 @@ final class MarkdownDocumentTests: XCTestCase {
 
     // MARK: - List nesting
 
+    /// Issue #49: subtasks inside a callout nest under their parent, measured after the `>`.
+    func testNestingInsideCalloutsAndNumberedLists() {
+        let doc = MarkdownDocument(content: """
+        > [!todo] Trip
+        > - [ ] Pack
+        >     - [ ] Socks
+        > 1. [ ] Book hotel
+        - [ ] Outside the callout
+        """)
+        XCTAssertEqual(doc.listNestingLevels(), [nil, 0, 1, 0, 0])
+        XCTAssertEqual(doc.indexedTasks().map(\.task.description), ["Pack", "Socks", "Book hotel", "Outside the callout"])
+    }
+
     func testNestingLevelsFollowIndentation() {
         let doc = MarkdownDocument(content: """
         - [ ] Top
@@ -192,7 +205,7 @@ final class MarkdownDocumentTests: XCTestCase {
             - [ ] Bread
         """)
         XCTAssertEqual(doc.listNestingLevels(), [0, 1, 1])
-        XCTAssertEqual(doc.indexedTasks().map(\.nestingLevel), [1])
+        XCTAssertEqual(doc.indexedTasks().map(\.nestingLevel), [1, 1], "a numbered task is a task too (#49)")
     }
 
     func testBlankLinesAndContinuationTextKeepTheList() {
