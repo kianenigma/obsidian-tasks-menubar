@@ -170,6 +170,51 @@ final class MarkdownDocumentTests: XCTestCase {
         XCTAssertTrue(doc.renderedContent().contains("## Today\n- [ ] Newest\n- [ ] First\n\n\n## Tomorrow"))
     }
 
+    // MARK: - Query blocks in callouts (#47)
+
+    func testQueryBlocksInsideCalloutsAndBlockquotes() {
+        let doc = MarkdownDocument(content: """
+        # Dashboard
+        > [!todo] Today
+        > ```tasks
+        > not done
+        > due today
+        > ```
+
+        ## Later
+        > > ```tasks
+        > > due after today
+        > > ```
+        """)
+        let blocks = doc.taskQueryBlocks()
+        XCTAssertEqual(blocks.map(\.query), ["not done\ndue today", "due after today"])
+        XCTAssertEqual(blocks.map(\.heading), ["Dashboard", "Later"])
+    }
+
+    func testTaskLinesInsideAQuotedCodeBlockAreNotTasks() {
+        let doc = MarkdownDocument(content: """
+        > Example:
+        > ```markdown
+        > - [ ] not a real task
+        > ```
+        - [ ] Real task
+        """)
+        XCTAssertEqual(doc.indexedTasks().map(\.task.description), ["Real task"])
+    }
+
+    func testAQuotedBlockEndsWithItsQuote() {
+        let doc = MarkdownDocument(content: """
+        > ```tasks
+        > not done
+        - [ ] After the callout
+        ```tasks
+        done
+        ```
+        """)
+        XCTAssertEqual(doc.taskQueryBlocks().map(\.query), ["not done", "done"])
+        XCTAssertEqual(doc.indexedTasks().map(\.task.description), ["After the callout"])
+    }
+
     // MARK: - List nesting
 
     /// Issue #49: subtasks inside a callout nest under their parent, measured after the `>`.

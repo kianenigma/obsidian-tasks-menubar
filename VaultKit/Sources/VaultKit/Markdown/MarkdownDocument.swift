@@ -160,28 +160,52 @@ public struct MarkdownDocument: Equatable, Sendable {
 
     func fencedLineFlags() -> [Bool] {
         var flags = [Bool](repeating: false, count: lines.count)
-        var openChar: Character? = nil
-        var openLen = 0
-        for (i, line) in lines.enumerated() {
-            if let fence = fenceDelimiter(line) {
-                if let oc = openChar {
-                    // Inside a block: only a matching, long-enough delimiter closes it.
-                    flags[i] = true
-                    if fence.char == oc && fence.count >= openLen {
-                        openChar = nil
-                        openLen = 0
-                    }
-                } else {
-                    // Opening a new block.
-                    openChar = fence.char
-                    openLen = fence.count
-                    flags[i] = true
-                }
-            } else if openChar != nil {
-                flags[i] = true
-            }
+        for block in fencedBlocks() {
+            for i in block.lines { flags[i] = true }
         }
         return flags
+    }
+
+    /// A fenced code block: its lines (delimiters included), the opening fence's info string
+    /// (`tasks`, `dataview`, …) and the text between the fences.
+    struct FencedBlock {
+        let lines: ClosedRange<Int>
+        let info: String
+        let body: [String]
+    }
+
+    /// Every fenced code block, including blocks inside blockquotes and callouts
+    /// (`> ```tasks`), whose body lines lose their `>` markers. A block in a quote ends with its
+    /// closing fence or when the quote ends; an unclosed block runs to the end of the note.
+    func fencedBlocks() -> [FencedBlock] {
+        var blocks: [FencedBlock] = []
+        var open: (start: Int, char: Character, count: Int, info: String, depth: Int, body: [String])?
+        for (i, line) in lines.enumerated() {
+            if let block = open {
+                let (depth, content) = Self.unquoted(line, upTo: block.depth)
+                if depth < block.depth {
+                    // The quote holding the block ended, and the block with it.
+                    blocks.append(FencedBlock(lines: block.start...(i - 1), info: block.info, body: block.body))
+                    open = nil
+                } else {
+                    if let fence = fenceDelimiter(content), fence.char == block.char, fence.count >= block.count {
+                        blocks.append(FencedBlock(lines: block.start...i, info: block.info, body: block.body))
+                        open = nil
+                    } else {
+                        open?.body.append(content)
+                    }
+                    continue
+                }
+            }
+            let (depth, content) = Self.unquoted(line)
+            if let fence = fenceDelimiter(content) {
+                open = (i, fence.char, fence.count, fence.info, depth, [])
+            }
+        }
+        if let block = open {
+            blocks.append(FencedBlock(lines: block.start...(lines.count - 1), info: block.info, body: block.body))
+        }
+        return blocks
     }
 
     /// If the line is a code-fence delimiter, returns its fence character, run length, and info string
@@ -293,10 +317,11 @@ public extension MarkdownDocument {
 
 extension MarkdownDocument {
     /// How many blockquote markers (`>`, as in a callout) start the line, and the rest of it.
-    static func unquoted(_ line: String) -> (depth: Int, rest: String) {
+    /// With `limit`, strips at most that many markers (deeper ones stay in `rest`).
+    static func unquoted(_ line: String, upTo limit: Int = .max) -> (depth: Int, rest: String) {
         var rest = Substring(line)
         var depth = 0
-        while true {
+        while depth < limit {
             let afterIndent = rest.drop { $0 == " " }
             guard rest.count - afterIndent.count <= 3, afterIndent.first == ">" else { break }
             rest = afterIndent.dropFirst()
@@ -334,37 +359,22 @@ extension MarkdownDocument {
 public extension MarkdownDocument {
 
     func taskQueryBlocks() -> [(heading: String?, query: String)] {
+        let blocks = fencedBlocks()
+        var blockStarting: [Int: FencedBlock] = [:]
+        for block in blocks { blockStarting[block.lines.lowerBound] = block }
         var out: [(heading: String?, query: String)] = []
         var currentHeading: String?
-        var openChar: Character?
-        var openLen = 0
-        var openInfo = ""
-        var body: [String] = []
-        for line in lines {
-            if let fence = fenceDelimiter(line) {
-                if let oc = openChar {
-                    if fence.char == oc && fence.count >= openLen {
-                        if openInfo.lowercased() == "tasks" {
-                            out.append((heading: currentHeading, query: body.joined(separator: "\n")))
-                        }
-                        openChar = nil
-                        openLen = 0
-                        openInfo = ""
-                        body = []
-                    } else {
-                        body.append(line)
-                    }
-                } else {
-                    openChar = fence.char
-                    openLen = fence.count
-                    openInfo = fence.info
-                    body = []
+        var i = 0
+        while i < lines.count {
+            if let block = blockStarting[i] {
+                if block.info.lowercased() == "tasks" {
+                    out.append((heading: currentHeading, query: block.body.joined(separator: "\n")))
                 }
-            } else if openChar != nil {
-                body.append(line)
-            } else if let h = parseHeading(line) {
-                currentHeading = h.text
+                i = block.lines.upperBound + 1
+                continue
             }
+            if let h = parseHeading(lines[i]) { currentHeading = h.text }
+            i += 1
         }
         return out
     }
