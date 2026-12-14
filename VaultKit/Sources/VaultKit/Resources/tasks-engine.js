@@ -30009,6 +30009,14 @@ The following presets are defined in the Tasks settings:
       )
     }
   };
+  var POSTPONE_DATE_FIELD_VALUES = [
+    "due-scheduled-start",
+    "scheduled-due-start",
+    "start-scheduled-due",
+    "due",
+    "scheduled",
+    "start"
+  ];
   var DEFAULT_POSTPONE_DATE_FIELD_OPTION = "due-scheduled-start";
   var defaultSettings = {
     presets: defaultPresets,
@@ -30094,8 +30102,43 @@ The following presets are defined in the Tasks settings:
     });
     return { ...settings };
   };
+  var updateSettings = (newSettings) => {
+    const migratedSettings = migrateSettings(newSettings);
+    settings = { ...settings, ...migratedSettings };
+    return getSettings();
+  };
+  var resetSettings = () => {
+    settings = JSON.parse(JSON.stringify(defaultSettings));
+    return settings;
+  };
   function getUserSelectedTaskFormat() {
     return TASK_FORMATS[getSettings().taskFormat];
+  }
+  function migrateSettings(loadedSettings) {
+    const migratedSettings = { ...loadedSettings };
+    const postpone = migratedSettings.postpone;
+    if (postpone && typeof postpone === "object" && "dateField" in postpone) {
+      const dateField = postpone.dateField;
+      if (typeof dateField !== "string" || !POSTPONE_DATE_FIELD_VALUES.includes(dateField)) {
+        postpone.dateField = DEFAULT_POSTPONE_DATE_FIELD_OPTION;
+      }
+    }
+    if ("includes" in migratedSettings && !("presets" in migratedSettings)) {
+      migratedSettings.presets = migratedSettings.includes;
+      delete migratedSettings.includes;
+    }
+    const oldDefaultFeatures = { INTERNAL_TESTING_ENABLED_BY_DEFAULT: true };
+    if (JSON.stringify(migratedSettings.features) === JSON.stringify(oldDefaultFeatures)) {
+      delete migratedSettings.features;
+    }
+    const oldDefaultGeneralSettings = {};
+    if (JSON.stringify(migratedSettings.generalSettings) === JSON.stringify(oldDefaultGeneralSettings)) {
+      delete migratedSettings.generalSettings;
+    }
+    if (migratedSettings.headingOpened !== void 0) {
+      delete migratedSettings.headingOpened;
+    }
+    return migratedSettings;
   }
 
   // upstream/src/Layout/QueryLayoutOptions.ts
@@ -35199,6 +35242,52 @@ ${statement.explainStatement("    ")}
     }
   };
 
+  // upstream/src/Config/GlobalQuery.ts
+  var _GlobalQuery = class _GlobalQuery {
+    /**
+     * Creates an instance of Global Query object.
+     *
+     * Code in the plugin should use {@link getInstance} to access the Global Query services.
+     */
+    constructor(source = _GlobalQuery.empty) {
+      this._source = source;
+    }
+    /**
+     * Provides access to the single global instance of the Global Query.
+     * This should be used in the plugin code.
+     */
+    static getInstance() {
+      if (!_GlobalQuery.instance) {
+        _GlobalQuery.instance = new _GlobalQuery();
+      }
+      return _GlobalQuery.instance;
+    }
+    set(source) {
+      this._source = source;
+    }
+    reset() {
+      this._source = _GlobalQuery.empty;
+    }
+    /**
+     * Returns {@link Query} object with the Global Query
+     * @param tasksFile
+     */
+    query(tasksFile = void 0) {
+      const query = new Query(this._source, tasksFile);
+      query.removeIllegalGlobalQueryInstructions();
+      return query;
+    }
+    /**
+     * Returns true if the Global Query contains characters except line breaks and spaces.
+     *
+     */
+    hasInstructions() {
+      return this._source.trim() !== _GlobalQuery.empty;
+    }
+  };
+  _GlobalQuery.empty = "";
+  var GlobalQuery = _GlobalQuery;
+
   // src/engine.ts
   var ready = false;
   async function initialise() {
@@ -35221,8 +35310,17 @@ ${statement.explainStatement("    ")}
     }
     return file;
   }
+  function applySettings(settingsJSON) {
+    resetSettings();
+    if (settingsJSON) updateSettings(JSON.parse(settingsJSON));
+    StatusSettings.applyToStatusRegistry(getSettings().statusSettings, StatusRegistry.getInstance());
+    GlobalQuery.getInstance().set(getSettings().globalQuery);
+    GlobalFilter.getInstance().set(getSettings().globalFilter);
+    GlobalFilter.getInstance().setRemoveGlobalFilter(getSettings().removeGlobalFilter);
+  }
   function loadTasks(input) {
     if (!ready) throw new Error("call initialise() first");
+    applySettings(input.settingsJSON);
     fileCache = /* @__PURE__ */ new Map();
     fileInfoByPath = new Map((input.files ?? []).map((f) => [f.path, f]));
     loadedTasks = [];
@@ -35240,7 +35338,9 @@ ${statement.explainStatement("    ")}
     EnableJsInTasksQueries.initialise(storage);
     EnableJsInTasksQueries.getInstance().set(input.enableJavaScript === true);
     const tasks = loadedTasks;
-    const query = new Query(input.query, fileFor(input.queryFilePath));
+    const queryFile = fileFor(input.queryFilePath);
+    const blockQuery = new Query(input.query, queryFile);
+    const query = blockQuery.ignoreGlobalQuery ? blockQuery : GlobalQuery.getInstance().query(queryFile).append(blockQuery);
     const explanation = query.explainQuery();
     if (query.error !== void 0) {
       return { error: query.error, groups: [], totalTasksCount: 0, explanation };

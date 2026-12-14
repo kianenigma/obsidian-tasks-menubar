@@ -47,12 +47,14 @@ public enum TaskListBuilder {
             return ([.headingNotFound(heading: onlyHeading, file: filePath)], 0)
         }
         let literalByHeading = Dictionary(
-            grouping: doc.indexedTasks().filter { $0.task.isActionable }.map {
-                IndexedTask(
-                    task: $0.task, path: filePath, heading: $0.heading, lineNumber: $0.lineNumber,
-                    line: $0.line, nestingLevel: $0.nestingLevel
-                )
-            },
+            grouping: doc.indexedTasks().compactMap { found in
+                vault.tasksPluginSettings.task(found.task, line: found.line).map {
+                    IndexedTask(
+                        task: $0, path: filePath, heading: found.heading,
+                        lineNumber: found.lineNumber, line: found.line, nestingLevel: found.nestingLevel
+                    )
+                }
+            }.filter { $0.task.isActionable },
             by: { $0.heading }
         )
         let queriesByHeading = Dictionary(grouping: doc.taskQueryBlocks(), by: { $0.heading })

@@ -160,10 +160,12 @@ public final class TasksPluginEngine {
         }
         let tasks: [TaskLine]
         let files: [File]
+        /// The vault's Tasks settings as JSON (`TasksPluginSettings.engineJSON`), or nil for defaults.
+        let settingsJSON: String?
     }
 
-    /// Hands every task line (and note frontmatter) to the engine once; the plugin parses them
-    /// with its own parser and keeps them until the vault changes.
+    /// Hands every task line (and note frontmatter, and the vault's Tasks settings) to the engine
+    /// once; the plugin parses them with its own parser and keeps them until the vault changes.
     private func load(_ vault: VaultIndex) throws {
         let input = LoadInput(
             tasks: vault.tasks.map {
@@ -176,7 +178,8 @@ public final class TasksPluginEngine {
             },
             files: Set(vault.frontmatter.keys).union(vault.inlineTags.keys).sorted().map {
                 LoadInput.File(path: $0, frontmatter: vault.frontmatter[$0], tags: vault.inlineTags[$0] ?? [])
-            }
+            },
+            settingsJSON: vault.tasksPluginSettings.engineJSON
         )
         _ = try call("loadTasks", with: input)
         try check()
