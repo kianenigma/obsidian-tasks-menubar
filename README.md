@@ -29,7 +29,7 @@
   <img src="docs/images/panel.png" width="480" alt="The task panel: a Dashboard tab with overdue tasks in red, today's tasks, and what's next">
 </p>
 
-It reads your vault's markdown files directly: no server, no account, no Obsidian plugin to install. It understands the [Obsidian Tasks plugin](https://publish.obsidian.md/tasks/) format (`📅` due, `⏫` priority, `🔁` recurrence, `#tags`, …) and runs ```` ```tasks ```` query blocks with **the Tasks plugin's own query engine**, bundled into the app, so results match what Obsidian shows. It's read-only and private: it never changes your notes, and nothing leaves your Mac.
+It reads your vault's markdown files directly: no server, no account, no Obsidian plugin to install. It understands the [Obsidian Tasks plugin](https://publish.obsidian.md/tasks/) format (`📅` due, `⏫` priority, `🔁` recurrence, `#tags`, …) and runs ```` ```tasks ```` query blocks with **the Tasks plugin's own query engine**, bundled into the app, so results match what Obsidian shows. It's read-only and private: it never changes your notes, and nothing from your vault leaves your Mac.
 
 > Not affiliated with or endorsed by Obsidian. "Obsidian" is a trademark of Dynalist Inc.
 
@@ -64,7 +64,7 @@ Requires **macOS 14 (Sonoma) or later**.
 >
 > Each release is signed separately, so after an update macOS may ask again whether the app can read your vault (for example in iCloud Drive).
 
-To update, download the new release and replace the app in Applications. Or build from source (below).
+The panel tells you when a new version is out (Settings → General → Updates). To update, download the new release and replace the app in Applications. Or build from source (below).
 
 ## Features
 
@@ -79,7 +79,8 @@ To update, download the new release and replace the app in Applications. Or buil
 - **Always current.** The app watches your vault, so edits made in Obsidian show up in the panel within a second or two of being saved. **Refresh** still rescans everything.
 - **Click to open.** Clicking a task opens its note in Obsidian. Right-click a task to copy its text or its markdown line, or to show its note in Finder.
 - **Read-only.** It never writes to your vault.
-- **Private.** No network access, no analytics. Everything stays on your Mac.
+- **New-version notice.** Once a day the app asks GitHub for the latest release, and when a newer one is out, a note at the bottom of the panel links to it. It never downloads or installs anything. Turn it off in Settings → General → Updates.
+- **Private.** No analytics, and nothing from your vault leaves your Mac. The app's only network request is that once-a-day check of GitHub's public list of releases (turn it off in Settings → General → Updates).
 
 ### How queries run
 

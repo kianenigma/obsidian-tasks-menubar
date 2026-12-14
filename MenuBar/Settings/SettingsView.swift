@@ -142,6 +142,28 @@ struct GeneralSettings: View {
                 }
             }
 
+            Section("Updates") {
+                Toggle(isOn: Binding(
+                    get: { model.checksForUpdates },
+                    set: { model.setChecksForUpdates($0) }
+                )) {
+                    Text("Check for new versions")
+                    Text("Once a day, asks GitHub for the latest release and shows a note at the bottom of the panel when a newer one is out. This is the app's only network request; nothing about you or your vault is sent. It never downloads or installs anything.")
+                }
+                LabeledContent {
+                    HStack {
+                        if let update = model.availableUpdate {
+                            Link("Download…", destination: update.url)
+                        }
+                        Button("Check Now") { model.checkForUpdates() }
+                            .disabled(!model.checksForUpdates || model.isCheckingForUpdates)
+                    }
+                } label: {
+                    Text("Version \(model.appVersion)")
+                    updateStatus
+                }
+            }
+
             Section("Queries") {
                 Toggle(isOn: Binding(
                     get: { model.allowJavaScriptQueries },
@@ -154,5 +176,23 @@ struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { loginItem.refresh() }
+    }
+
+    /// The result of the last update check, under the app's version.
+    @ViewBuilder
+    private var updateStatus: some View {
+        if model.isCheckingForUpdates {
+            Text("Checking…")
+        } else if let update = model.availableUpdate {
+            Text("Version \(update.version?.description ?? update.tag) is out.")
+        } else if !model.checksForUpdates {
+            Text("Not checking for new versions.")
+        } else if let error = model.updateCheckError {
+            Text("Couldn't check: \(error)")
+        } else if let checked = model.lastUpdateCheck {
+            Text("Up to date. Checked \(checked.formatted(.relative(presentation: .named))).")
+        } else {
+            Text("Not checked yet.")
+        }
     }
 }

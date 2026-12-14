@@ -77,7 +77,8 @@ on in parallel.
 10. ✅ **Release workflow.** On a `v*` tag, GitHub Actions builds the Release app (universal),
     zips it and makes a DMG, and attaches both to a GitHub Release with generated notes. The
     version comes from the tag. README install steps cover the Gatekeeper prompt.
-11. **Update check.** On launch, check GitHub Releases for a newer version and offer a link.
+11. ✅ **Update check.** On launch and at most once a day, check GitHub Releases for a newer
+    version and show a link in the panel's footer. Settings → General → Updates turns it off.
     (No Sparkle for v1.)
 12. **Homebrew tap** (own tap; the official cask repo won't take apps that fail Gatekeeper).
 13. **Announce** on the Obsidian forum and r/ObsidianMD.
