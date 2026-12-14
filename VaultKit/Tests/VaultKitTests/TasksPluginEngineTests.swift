@@ -17,6 +17,28 @@ final class TasksPluginEngineTests: XCTestCase {
         task("- [-] Cancelled thing", lineNumber: 5),
     ]
 
+    /// Issue #49: Swift finds a task line exactly when the plugin's own parser (`Task.fromLine`,
+    /// what Obsidian runs) reads it as one, including numbered lists, blockquotes and callouts.
+    func testSwiftFindsTheSameTaskLinesAsThePluginsParser() throws {
+        let candidates = [
+            "- [ ] dash", "* [ ] star", "+ [ ] plus", "1. [ ] numbered", "2) [x] numbered paren",
+            "    10. [ ] nested numbered", "\t- [ ] tab", "> - [ ] quote", ">- [ ] tight quote",
+            "> > - [/] nested quote", ">     - [ ] callout subtask", "> 1. [ ] quoted numbered",
+            "-   [ ] spaces after marker",
+            "1.[ ] no space", "a. [ ] letter", "-[ ] no space", "> plain quote", "> [!todo] Title",
+            "1. plain item", "- plain bullet", "plain [ ] text", "- [] empty box",
+        ]
+        let indexed = candidates.enumerated().map { i, line in
+            IndexedTask(task: TaskParser.parse(line: line) ?? TaskItem(description: line), path: "Lines.md", heading: nil, lineNumber: i, line: line)
+        }
+        let result = try Self.engine.run(query: "", queryFilePath: "Dashboard.md", allTasks: indexed)
+        XCTAssertNil(result.error)
+        let pluginReads = Set(result.groups.flatMap(\.tasks).map { candidates[$0.lineNumber] })
+        let swiftReads = Set(candidates.filter { TaskParser.parse(line: $0) != nil })
+        XCTAssertEqual(swiftReads, pluginReads)
+        XCTAssertEqual(swiftReads.count, 13)
+    }
+
     func testBooleanQueryAndGroupNames() throws {
         let result = try Self.engine.run(
             query: "not done\n(due before tomorrow) OR (priority is highest)\ngroup by priority",
