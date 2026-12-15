@@ -152,7 +152,7 @@ private struct WelcomeStep: View {
                 Point(
                     symbol: "lock",
                     title: "Read-only and private",
-                    text: "It never changes your notes, and nothing leaves your Mac."
+                    text: "It never changes your notes, and nothing from them leaves your Mac."
                 )
             }
             .frame(maxWidth: 480)
@@ -506,6 +506,13 @@ private struct ExtrasStep: View {
                     )) {
                         Text("Show the overdue and due-today count in the menu bar")
                         Text("Adds an “Overdue & today” tab listing those tasks. Choose where it goes in Settings.")
+                    }
+                    Toggle(isOn: Binding(
+                        get: { model.checksForUpdates },
+                        set: { model.setChecksForUpdates($0) }
+                    )) {
+                        Text("Tell me when a new version is out")
+                        Text("Asks GitHub once a day: the app's only network request. Nothing about you or your vault is sent.")
                     }
                 }
             }

@@ -40,7 +40,19 @@ final class MenuBarModel: ObservableObject {
     /// open it there. Nil until checked.
     @Published private(set) var isKnownToObsidian: Bool?
 
+    /// A newer release than this app, found by the daily update check. Nil when there's none,
+    /// or the check is off.
+    @Published private(set) var availableUpdate: ReleaseInfo?
+    @Published private(set) var checksForUpdates: Bool
+    @Published private(set) var lastUpdateCheck: Date?
+    @Published private(set) var updateCheckError: String?
+    @Published private(set) var isCheckingForUpdates = false
+
     private var vaultIndex = VaultIndex()
+    /// Asks GitHub for the latest release: the app's only network request.
+    private let updates: UpdateChecker
+    /// The update check in progress, so two never run at once.
+    private var updateCheck: Task<Void, Never>?
     /// Runs the Tasks plugin's query engine off the main thread.
     private let runner = TasksQueryRunner()
     /// Bumped on every rebuild so a slow, stale build never overwrites a newer one.
@@ -88,8 +100,51 @@ final class MenuBarModel: ObservableObject {
         showsDueTab = store.showsDueTab
         dueTabPosition = store.dueTabPosition
         hasSeenOnboarding = store.hasSeenOnboarding
+        updates = UpdateChecker(
+            currentVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+            defaults: defaults
+        )
+        checksForUpdates = updates.isEnabled
+        syncUpdates()
         watchForDayChanges()
         Task { await rescan() }
+        checkForUpdatesIfDue()
+    }
+
+    // MARK: - Update check
+
+    /// The running app's version, e.g. "0.1.0".
+    var appVersion: String { updates.currentVersion?.description ?? "unknown" }
+
+    func setChecksForUpdates(_ checks: Bool) {
+        updates.setEnabled(checks)
+        checksForUpdates = checks
+        syncUpdates()
+        if checks { checkForUpdatesIfDue() }
+    }
+
+    /// On launch and when the panel opens; asks GitHub only when the last check was a day ago.
+    private func checkForUpdatesIfDue() {
+        guard updates.isDue() else { return }
+        checkForUpdates()
+    }
+
+    /// Settings → Check Now: asks GitHub whenever the last check was.
+    func checkForUpdates() {
+        guard updates.isEnabled, updateCheck == nil else { return }
+        isCheckingForUpdates = true
+        updateCheck = Task {
+            await updates.check()
+            updateCheck = nil
+            syncUpdates()
+        }
+    }
+
+    private func syncUpdates() {
+        availableUpdate = updates.availableUpdate
+        lastUpdateCheck = updates.lastCheck
+        updateCheckError = updates.lastError
+        isCheckingForUpdates = updateCheck != nil
     }
 
     func setShowsDueCountInMenuBar(_ shows: Bool) {
@@ -232,7 +287,10 @@ final class MenuBarModel: ObservableObject {
     /// applied to the list when it opens.
     func panelVisibilityChanged(isOpen: Bool) {
         panelIsOpen = isOpen
-        if isOpen { checkForNewDay() }
+        if isOpen {
+            checkForNewDay()
+            checkForUpdatesIfDue()
+        }
         if isOpen, needsRebuild {
             rebuild()
         }

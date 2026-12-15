@@ -28,6 +28,10 @@ struct MenuBarPanel: View {
             Divider()
             content
             Divider()
+            if let update = model.availableUpdate {
+                updateNotice(update)
+                Divider()
+            }
             footer
         }
         .frame(width: model.windowSize.width, height: model.windowSize.height)
@@ -335,6 +339,23 @@ struct MenuBarPanel: View {
                 }
             }
         }
+    }
+
+    /// Shown when the daily check found a newer release. Links to its page on GitHub; the app
+    /// never downloads anything itself.
+    private func updateNotice(_ update: ReleaseInfo) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint)
+            Text("Version \(update.version?.description ?? update.tag) is out")
+            Spacer()
+            Link("Download…", destination: update.url)
+                .help(update.url.absoluteString)
+        }
+        .font(.caption)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.08))
+        .accessibilityElement(children: .combine)
     }
 
     private var footer: some View {
