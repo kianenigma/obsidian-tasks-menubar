@@ -51,6 +51,8 @@ final class MenuBarModel: ObservableObject {
     private var vaultIndex = VaultIndex()
     /// Asks GitHub for the latest release: the app's only network request.
     private let updates: UpdateChecker
+    /// The update check in progress, so two never run at once.
+    private var updateCheck: Task<Void, Never>?
     /// Runs the Tasks plugin's query engine off the main thread.
     private let runner = TasksQueryRunner()
     /// Bumped on every rebuild so a slow, stale build never overwrites a newer one.
@@ -129,10 +131,11 @@ final class MenuBarModel: ObservableObject {
 
     /// Settings → Check Now: asks GitHub whenever the last check was.
     func checkForUpdates() {
-        guard updates.isEnabled, !updates.isChecking else { return }
+        guard updates.isEnabled, updateCheck == nil else { return }
         isCheckingForUpdates = true
-        Task {
+        updateCheck = Task {
             await updates.check()
+            updateCheck = nil
             syncUpdates()
         }
     }
@@ -141,7 +144,7 @@ final class MenuBarModel: ObservableObject {
         availableUpdate = updates.availableUpdate
         lastUpdateCheck = updates.lastCheck
         updateCheckError = updates.lastError
-        isCheckingForUpdates = updates.isChecking
+        isCheckingForUpdates = updateCheck != nil
     }
 
     func setShowsDueCountInMenuBar(_ shows: Bool) {

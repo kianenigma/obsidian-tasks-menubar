@@ -61,14 +61,20 @@ public struct AppVersion: Comparable, Hashable, CustomStringConvertible, Sendabl
     }
 
     /// Number by number; for equal numbers a pre-release comes before the final release
-    /// (`1.0.0-beta` < `1.0.0`), and pre-release suffixes compare as plain text.
+    /// (`1.0.0-beta` < `1.0.0`), and pre-release suffixes compare with numbers read as numbers
+    /// (`beta.2` < `beta.10`), then as plain text, so `rc.01` and `rc.1` still have an order.
     public static func < (a: AppVersion, b: AppVersion) -> Bool {
         let (x, y) = padded(a, b)
         if x != y { return x.lexicographicallyPrecedes(y) }
         switch (a.preRelease, b.preRelease) {
         case (nil, _): return false
         case (_, nil): return true
-        case let (p?, q?): return p.compare(q, options: .numeric) == .orderedAscending
+        case let (p?, q?):
+            switch p.compare(q, options: .numeric) {
+            case .orderedAscending: return true
+            case .orderedDescending: return false
+            case .orderedSame: return p < q
+            }
         }
     }
 }

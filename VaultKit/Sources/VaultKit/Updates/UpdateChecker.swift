@@ -32,6 +32,9 @@ public final class UpdateChecker {
     public static let releasesPage = URL(string: "https://github.com/kianenigma/obsidian-tasks-menubar/releases/latest")!
     /// How long to wait between two checks.
     public static let interval: TimeInterval = 24 * 60 * 60
+    /// How long to wait after a check that failed (offline at login, GitHub down) before trying
+    /// again. Well under GitHub's limit of 60 requests an hour.
+    public static let retryInterval: TimeInterval = 60 * 60
 
     /// The running app's version; nil when it can't be read, and then no update is ever offered.
     public let currentVersion: AppVersion?
@@ -41,7 +44,7 @@ public final class UpdateChecker {
     public private(set) var lastCheck: Date?
     /// The latest release GitHub reported, newer than this app or not.
     public private(set) var latestRelease: ReleaseInfo?
-    /// Why the last check failed, or nil when it worked. Not kept across launches.
+    /// Why the last check failed, or nil when it worked.
     public private(set) var lastError: String?
     public private(set) var isChecking = false
 
@@ -51,6 +54,7 @@ public final class UpdateChecker {
     private enum Key {
         static let enabled = "checksForUpdates"
         static let lastCheck = "lastUpdateCheck"
+        static let lastError = "lastUpdateCheckError"
         static let latestRelease = "latestRelease"
     }
 
@@ -64,6 +68,7 @@ public final class UpdateChecker {
         self.fetch = fetch
         isEnabled = defaults.object(forKey: Key.enabled) as? Bool ?? true
         lastCheck = defaults.object(forKey: Key.lastCheck) as? Date
+        lastError = defaults.string(forKey: Key.lastError)
         latestRelease = defaults.data(forKey: Key.latestRelease)
             .flatMap { try? JSONDecoder().decode(ReleaseInfo.self, from: $0) }
     }
@@ -83,12 +88,13 @@ public final class UpdateChecker {
         defaults.set(enabled, forKey: Key.enabled)
     }
 
-    /// True when the check is on and the last one was a day or more ago (or never, or the clock
-    /// went back since).
+    /// True when the check is on and the last one was a day or more ago (an hour, if it failed),
+    /// or there was none, or the clock went back since.
     public func isDue(now: Date = Date()) -> Bool {
         guard isEnabled else { return false }
         guard let lastCheck else { return true }
-        return now >= lastCheck.addingTimeInterval(Self.interval) || now < lastCheck
+        let wait = lastError == nil ? Self.interval : Self.retryInterval
+        return now >= lastCheck.addingTimeInterval(wait) || now < lastCheck
     }
 
     /// Asks GitHub if a check is due (see `isDue`); otherwise keeps what the last check found.
@@ -105,7 +111,7 @@ public final class UpdateChecker {
         isChecking = true
         defer { isChecking = false }
         // Counts even when it fails, so an outage or a rate limit doesn't mean asking again on
-        // every launch.
+        // every panel open: a failed check is retried after `retryInterval`.
         lastCheck = now
         defaults.set(now, forKey: Key.lastCheck)
 
@@ -126,6 +132,7 @@ public final class UpdateChecker {
         } catch {
             lastError = (error as? CheckError)?.message ?? error.localizedDescription
         }
+        defaults.set(lastError, forKey: Key.lastError)
         return availableUpdate
     }
 

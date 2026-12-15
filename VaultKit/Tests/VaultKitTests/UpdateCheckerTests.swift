@@ -31,6 +31,9 @@ final class AppVersionTests: XCTestCase {
     func testPreReleaseComesBeforeItsFinalRelease() {
         XCTAssertLessThan(v("0.2.0-rc.1"), v("0.2.0"))
         XCTAssertLessThan(v("0.2.0-beta.2"), v("0.2.0-beta.10"))
+        // Equal by number but not the same text: still exactly one way round.
+        XCTAssertNotEqual(v("0.2.0-rc.01"), v("0.2.0-rc.1"))
+        XCTAssertNotEqual(v("0.2.0-rc.01") < v("0.2.0-rc.1"), v("0.2.0-rc.1") < v("0.2.0-rc.01"))
         XCTAssertGreaterThan(v("0.2.0-rc.1"), v("0.1.9"))
     }
 
@@ -170,15 +173,40 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertNil(updated.availableUpdate)
     }
 
-    func testAFailedCheckCountsAndKeepsTheLastResult() async {
+    func testAFailedCheckKeepsTheLastResultAndRetriesAfterAnHour() async {
         let github = FakeGitHub()
-        let checker = UpdateChecker(currentVersion: "0.1.0", defaults: freshDefaults(), fetch: github.fetch)
+        let defaults = freshDefaults()
+        let checker = UpdateChecker(currentVersion: "0.1.0", defaults: defaults, fetch: github.fetch)
         await checker.check(now: start)
         github.status = 403
-        let update = await checker.check(now: start.addingTimeInterval(day))
+        let failedAt = start.addingTimeInterval(day)
+        let update = await checker.check(now: failedAt)
         XCTAssertEqual(update?.tag, "v0.2.0")
         XCTAssertEqual(checker.lastError, "GitHub answered with HTTP 403.")
-        XCTAssertFalse(checker.isDue(now: start.addingTimeInterval(day + 60)))
+        XCTAssertFalse(checker.isDue(now: failedAt.addingTimeInterval(60)))
+
+        // The failure is remembered across a relaunch, so Settings doesn't say "Up to date".
+        let relaunched = UpdateChecker(currentVersion: "0.1.0", defaults: defaults, fetch: github.fetch)
+        XCTAssertEqual(relaunched.lastError, "GitHub answered with HTTP 403.")
+        XCTAssertTrue(relaunched.isDue(now: failedAt.addingTimeInterval(UpdateChecker.retryInterval)))
+
+        github.status = 200
+        await relaunched.checkIfDue(now: failedAt.addingTimeInterval(UpdateChecker.retryInterval))
+        XCTAssertNil(relaunched.lastError)
+        XCTAssertFalse(relaunched.isDue(now: failedAt.addingTimeInterval(2 * UpdateChecker.retryInterval)))
+    }
+
+    func testAnOfflineLaunchIsRetriedWithinTheDay() async {
+        let github = FakeGitHub()
+        let offline: UpdateChecker.Fetch = { _ in throw URLError(.notConnectedToInternet) }
+        let defaults = freshDefaults()
+        await UpdateChecker(currentVersion: "0.1.0", defaults: defaults, fetch: offline).check(now: start)
+
+        let online = UpdateChecker(currentVersion: "0.1.0", defaults: defaults, fetch: github.fetch)
+        XCTAssertNotNil(online.lastError)
+        let update = await online.checkIfDue(now: start.addingTimeInterval(UpdateChecker.retryInterval))
+        XCTAssertEqual(update?.tag, "v0.2.0")
+        XCTAssertEqual(github.requests.count, 1)
     }
 
     func testNoUpdateOfferedWhenTheAppsVersionIsUnknown() async {
